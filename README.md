@@ -25,7 +25,7 @@ delivering real systems that reduce manual work, scale pipelines, and ship fast.
 - ⚙️ **Automation Tools:** n8n (self-hosted) · Make.com · Zapier · HubSpot CRM · Apollo · PhantomBuster
 - 🎓 **Education:** B.Sc Software Engineering — NUML, Islamabad (CGPA 3.39)
 - 💬 **Ask me about:** AI workflow automation, LLM integration, RAG pipelines, n8n, Make.com, Next.js, FastAPI
-- 📩 **Reach me:** malikyasirramzan59@gmail.com
+- 📩 **Reach me:** malikyasirramzan59@gmail.com & yasirramzan39@gmail.com
 - ⚡ **Fun fact:** I automated an entire B2B outreach pipeline from LinkedIn scraping to AI-personalized emails to CRM sync with zero manual steps
 
 ---
