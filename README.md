@@ -154,7 +154,7 @@ An advanced n8n automation utilizing LangChain agents to process, personalize, a
 >
 
 > I'm always open to interesting projects — AI automation, SaaS builds, or technical partnerships.
-> 📩 **malikyasirramzan59@gmail.com** · 💼 **[LinkedIn](https://linkedin.com/in/malikyasir)** · 🌍 Islamabad, Pakistan
+> 📩 **malikyasirramzan59@gmail.com** & 📩 **yasirramzan39@gmail.com**· 💼 **[LinkedIn](https://linkedin.com/in/malikyasir)** · 🌍 Islamabad, Pakistan
 
 ---
 
