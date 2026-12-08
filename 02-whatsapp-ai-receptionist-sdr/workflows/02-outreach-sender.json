@@ -1,0 +1,813 @@
+{
+  "name": "Whatsapp Automation – 02 Outreach Sender",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### ⚙️ GLOBAL CONFIG\nParameters for Kapso WhatsApp, Boss routing, and Demo settings.",
+        "height": 260,
+        "width": 220,
+        "color": 4
+      },
+      "id": "9f02a001-0001-4000-8000-000000000091",
+      "name": "Sticky Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        176,
+        -384
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 🛡️ COMPLIANCE SAFEGUARD\nCompliance safeguard — WhatsApp requires opt-in; the sandbox only reaches activated test numbers.\n\nWhen DEMO_MODE = true, messages are routed exclusively to DEMO_RECIPIENTS in round-robin fashion. Real scraped numbers are never messaged.",
+        "height": 260,
+        "width": 440,
+        "color": 2
+      },
+      "id": "9f02a001-0001-4000-8000-000000000092",
+      "name": "Sticky Safeguard",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        624,
+        -368
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 📱 OUTREACH SENDER & FALLBACK\n1. Attempts interactive 2-button message (Show demo / Not interested).\n2. If interactive send fails, automatically retries as plain text with \"Reply YES to see it\".\n3. Enforces 5-second pause between sends for rate stability.",
+        "height": 480,
+        "width": 820,
+        "color": 6
+      },
+      "id": "9f02a001-0001-4000-8000-000000000093",
+      "name": "Sticky Sender",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1296,
+        -640
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 📝 LEAD STATUS UPDATE\nUpdates Google Sheet row:\n- status = \"contacted\"\n- last_message_at = now\n- demo_phone = assigned sandbox number\nLogs any failures to \"Errors\" tab.",
+        "height": 320,
+        "width": 420,
+        "color": 5
+      },
+      "id": "9f02a001-0001-4000-8000-000000000094",
+      "name": "Sticky Status",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2208,
+        -496
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "9f02a001-0001-4000-8000-000000000001",
+      "name": "When clicking 'Test workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "KAPSO_PHONE_NUMBER_ID",
+              "value": "REPLACE_WITH_WHATSAPP_PHONE_NUMBER_ID",
+              "type": "string"
+            },
+            {
+              "id": "c2",
+              "name": "BOSS_WHATSAPP",
+              "value": "REPLACE_WITH_OWNER_WHATSAPP_NUMBER",
+              "type": "string"
+            },
+            {
+              "id": "c3",
+              "name": "DEMO_MODE",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "c4",
+              "name": "DEMO_RECIPIENTS",
+              "value": "={{ [\"REPLACE_WITH_TEST_RECIPIENT_NUMBER\"] }}",
+              "type": "array"
+            },
+            {
+              "id": "c5",
+              "name": "DEMO_VIDEO_URL",
+              "value": "https://YOUR_DEMO_VIDEO_FALLBACK_URL",
+              "type": "string"
+            },
+            {
+              "id": "c6",
+              "name": "DEMO_VIDEO_FALLBACK_LINK",
+              "value": "https://YOUR_DEMO_VIDEO_FALLBACK_URL",
+              "type": "string"
+            },
+            {
+              "id": "c7",
+              "name": "SHEET_ID",
+              "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
+              "type": "string"
+            },
+            {
+              "id": "c8",
+              "name": "AGENCY_NAME",
+              "value": "TCC Digital",
+              "type": "string"
+            },
+            {
+              "id": "c9",
+              "name": "AGENT_NAME",
+              "value": "Sara",
+              "type": "string"
+            },
+            {
+              "id": "c10",
+              "name": "AI_MODEL",
+              "value": "google/gemma-4-26b-a4b-it:free",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9f02a001-0001-4000-8000-000000000002",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "options": {}
+      },
+      "id": "9f02a001-0001-4000-8000-000000000003",
+      "name": "Read Leads from Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        448,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const config = $('Config').first().json;\nconst demoMode = config.DEMO_MODE !== false;\nconst demoRecipients = Array.isArray(config.DEMO_RECIPIENTS) ? config.DEMO_RECIPIENTS : [];\nconst limit = demoRecipients.length > 0 ? demoRecipients.length : 1;\n\nconst allLeads = $input.all().map(i => i.json);\n\n// Filter Leads where status = \"new\" AND is_mobile = true\n// Skip opted_out / not_interested / handed_off / contacted / invalid\nconst skippedStatuses = new Set(['opted_out', 'not_interested', 'handed_off', 'contacted', 'invalid']);\nconst eligibleLeads = allLeads.filter(l => {\n  const status = String(l.status || '').toLowerCase().trim();\n  const isMobile = l.is_mobile === true || l.is_mobile === 'true';\n  return isMobile && (status === 'new' || (!skippedStatuses.has(status) && status !== ''));\n});\n\n// Limit to number of DEMO_RECIPIENTS\nconst batch = eligibleLeads.slice(0, limit);\n\nconst itemsToOutreach = [];\nfor (let i = 0; i < batch.length; i++) {\n  const lead = { ...batch[i] };\n  let targetPhone = lead.phone_wa;\n  let demoPhone = lead.demo_phone || '';\n\n  if (demoMode) {\n    // Round-robin assignment from DEMO_RECIPIENTS\n    demoPhone = String(demoRecipients[i % demoRecipients.length] || '').replace(/[^\\d]/g, '');\n    targetPhone = demoPhone;\n    lead.demo_phone = demoPhone;\n  }\n\n  // Greeting logic:\n  // if dm_confidence = \"high\" → \"Hi <first name of decision_maker_name> 👋\", else \"Hi <company_name> team 👋\"\n  let greeting = '';\n  if (String(lead.dm_confidence || '').toLowerCase() === 'high' && lead.decision_maker_name) {\n    const firstName = lead.decision_maker_name.trim().split(/\\s+/)[0];\n    greeting = `Hi ${firstName} 👋`;\n  } else {\n    greeting = `Hi ${lead.company_name || 'there'} team 👋`;\n  }\n\n  const messageBody = `${greeting} This is ${config.AGENT_NAME || 'Sara'} from ${config.AGENCY_NAME || 'our team'}. We build AI WhatsApp assistants for AC/HVAC companies in Dubai — they reply to customers instantly 24/7 and book service jobs automatically, so no enquiry gets missed. Can I show you a quick 60-second demo?`;\n\n  const fallbackText = `${messageBody}\\n\\nReply YES to see it`;\n\n  itemsToOutreach.push({\n    json: {\n      ...lead,\n      target_phone: targetPhone,\n      outreach_greeting: greeting,\n      message_body: messageBody,\n      fallback_text: fallbackText\n    }\n  });\n}\n\nreturn itemsToOutreach;"
+      },
+      "id": "9f02a001-0001-4000-8000-000000000004",
+      "name": "Prepare Outreach & Safeguard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "9f02a001-0001-4000-8000-000000000005",
+      "name": "Loop Over Outreach Leads",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.kapso.ai/meta/whatsapp/v24.0/{{ $('Config').first().json.KAPSO_PHONE_NUMBER_ID }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n{\n  \"messaging_product\": \"whatsapp\",\n  \"to\": $json.target_phone,\n  \"type\": \"interactive\",\n  \"interactive\": {\n    \"type\": \"button\",\n    \"body\": {\n      \"text\": $json.message_body\n    },\n    \"action\": {\n      \"buttons\": [\n        {\n          \"type\": \"reply\",\n          \"reply\": {\n            \"id\": \"demo_yes\",\n            \"title\": \"Show me the demo\"\n          }\n        },\n        {\n          \"type\": \"reply\",\n          \"reply\": {\n            \"id\": \"demo_no\",\n            \"title\": \"Not interested\"\n          }\n        }\n      ]\n    }\n  }\n}\n}}",
+        "options": {}
+      },
+      "id": "9f02a001-0001-4000-8000-000000000006",
+      "name": "Send Interactive Buttons",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1424,
+        -96
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "WhatsApp Cloud API (Kapso) Header Auth"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.kapso.ai/meta/whatsapp/v24.0/{{ $('Config').first().json.KAPSO_PHONE_NUMBER_ID }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n{\n  \"messaging_product\": \"whatsapp\",\n  \"to\": $('Loop Over Outreach Leads').first().json.target_phone,\n  \"type\": \"text\",\n  \"text\": {\n    \"body\": $('Loop Over Outreach Leads').first().json.fallback_text\n  }\n}\n}}",
+        "options": {}
+      },
+      "id": "9f02a001-0001-4000-8000-000000000007",
+      "name": "Retry As Plain Text",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1680,
+        -16
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "WhatsApp Cloud API (Kapso) Header Auth"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Errors"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}",
+            "workflow": "Whatsapp Automation – 02 Outreach Sender",
+            "node": "Send Interactive Buttons (Fallback also failed)",
+            "error": "={{ $json.error?.message || $json.message || JSON.stringify($json) }}",
+            "data": "={{ JSON.stringify($json) }}"
+          },
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "node",
+              "displayName": "node",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error",
+              "displayName": "error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9f02a001-0001-4000-8000-000000000008",
+      "name": "Log Outreach Error to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1952,
+        -128
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const lead = $('Loop Over Outreach Leads').first().json;\nreturn [{\n  json: {\n    ...lead,\n    status: 'contacted',\n    last_message_at: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "9f02a001-0001-4000-8000-000000000009",
+      "name": "Format Contacted Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1952,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $json.lead_id }}",
+            "company_name": "={{ $json.company_name }}",
+            "rating": "={{ $json.rating }}",
+            "review_count": "={{ $json.review_count }}",
+            "phone_raw": "={{ $json.phone_raw }}",
+            "phone_wa": "={{ $json.phone_wa }}",
+            "is_mobile": "={{ $json.is_mobile }}",
+            "address": "={{ $json.address }}",
+            "website": "={{ $json.website }}",
+            "maps_url": "={{ $json.maps_url }}",
+            "decision_maker_name": "={{ $json.decision_maker_name }}",
+            "decision_maker_title": "={{ $json.decision_maker_title }}",
+            "decision_maker_linkedin": "={{ $json.decision_maker_linkedin }}",
+            "dm_confidence": "={{ $json.dm_confidence }}",
+            "status": "={{ $json.status }}",
+            "demo_phone": "={{ $json.demo_phone }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "last_message_at": "={{ $json.last_message_at }}",
+            "video_sent": "={{ $json.video_sent }}",
+            "conversation_summary": "={{ $json.conversation_summary }}",
+            "interest_level": "={{ $json.interest_level }}",
+            "contact_name": "={{ $json.contact_name }}",
+            "handed_off_at": "={{ $json.handed_off_at }}",
+            "notes": "={{ $json.notes }}"
+          },
+          "schema": [
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "company_name",
+              "displayName": "company_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "rating",
+              "displayName": "rating",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "review_count",
+              "displayName": "review_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone_raw",
+              "displayName": "phone_raw",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone_wa",
+              "displayName": "phone_wa",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "is_mobile",
+              "displayName": "is_mobile",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "address",
+              "displayName": "address",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "website",
+              "displayName": "website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "maps_url",
+              "displayName": "maps_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_maker_name",
+              "displayName": "decision_maker_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_maker_title",
+              "displayName": "decision_maker_title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_maker_linkedin",
+              "displayName": "decision_maker_linkedin",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "dm_confidence",
+              "displayName": "dm_confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "demo_phone",
+              "displayName": "demo_phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_message_at",
+              "displayName": "last_message_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "video_sent",
+              "displayName": "video_sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "conversation_summary",
+              "displayName": "conversation_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "interest_level",
+              "displayName": "interest_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "contact_name",
+              "displayName": "contact_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "handed_off_at",
+              "displayName": "handed_off_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "matchingColumns": [
+            "lead_id"
+          ]
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "id": "9f02a001-0001-4000-8000-000000000010",
+      "name": "Update Lead Row to Contacted",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2240,
+        80
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {},
+      "id": "9f02a001-0001-4000-8000-000000000011",
+      "name": "Wait 5s Between Sends",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2480,
+        80
+      ],
+      "webhookId": "REPLACE_WITH_WEBHOOK_ID"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking 'Test workflow'": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Read Leads from Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Leads from Sheet": {
+      "main": [
+        [
+          {
+            "node": "Prepare Outreach & Safeguard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Outreach & Safeguard": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Outreach Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Outreach Leads": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Send Interactive Buttons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Interactive Buttons": {
+      "main": [
+        [
+          {
+            "node": "Format Contacted Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry As Plain Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry As Plain Text": {
+      "main": [
+        [
+          {
+            "node": "Format Contacted Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Outreach Error to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Outreach Error to Sheet": {
+      "main": [
+        [
+          {
+            "node": "Wait 5s Between Sends",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Contacted Row": {
+      "main": [
+        [
+          {
+            "node": "Update Lead Row to Contacted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Lead Row to Contacted": {
+      "main": [
+        [
+          {
+            "node": "Wait 5s Between Sends",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 5s Between Sends": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Outreach Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "REPLACE_WITH_VERSION_ID",
+  "meta": {
+    "instanceId": "REPLACE_WITH_N8N_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "wf02OutreachSender",
+  "tags": []
+}

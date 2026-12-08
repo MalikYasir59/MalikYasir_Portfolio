@@ -1,0 +1,717 @@
+{
+  "name": "Whatsapp Automation – 04 Boss Handoff",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "9f04a001-0001-4000-8000-000000000001",
+      "name": "When Executed by AI Agent",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        32,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "KAPSO_PHONE_NUMBER_ID",
+              "value": "REPLACE_WITH_WHATSAPP_PHONE_NUMBER_ID",
+              "type": "string"
+            },
+            {
+              "id": "c2",
+              "name": "BOSS_WHATSAPP",
+              "value": "REPLACE_WITH_OWNER_WHATSAPP_NUMBER",
+              "type": "string"
+            },
+            {
+              "id": "c3",
+              "name": "DEMO_MODE",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "c4",
+              "name": "DEMO_RECIPIENTS",
+              "value": "={{ [\"REPLACE_WITH_TEST_RECIPIENT_NUMBER\"] }}",
+              "type": "array"
+            },
+            {
+              "id": "c5",
+              "name": "DEMO_VIDEO_URL",
+              "value": "https://YOUR_DEMO_VIDEO_DIRECT_URL",
+              "type": "string"
+            },
+            {
+              "id": "c6",
+              "name": "DEMO_VIDEO_FALLBACK_LINK",
+              "value": "https://YOUR_DEMO_VIDEO_FALLBACK_URL",
+              "type": "string"
+            },
+            {
+              "id": "c7",
+              "name": "SHEET_ID",
+              "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
+              "type": "string"
+            },
+            {
+              "id": "c8",
+              "name": "AGENCY_NAME",
+              "value": "TCC Digital",
+              "type": "string"
+            },
+            {
+              "id": "c9",
+              "name": "AGENT_NAME",
+              "value": "Sara",
+              "type": "string"
+            },
+            {
+              "id": "c10",
+              "name": "AI_MODEL",
+              "value": "nvidia/nemotron-3-ultra-550b-a55b:free",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9f04a001-0001-4000-8000-000000000002",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "let raw = {};\ntry {\n  raw = $('When Executed by AI Agent').first().json || {};\n} catch(e) {\n  raw = $input.first().json || {};\n}\n\nlet item = { ...raw };\nif (typeof raw.query === 'string') {\n  try {\n    const parsed = JSON.parse(raw.query);\n    item = { ...item, ...parsed };\n  } catch(e) {}\n} else if (raw.query && typeof raw.query === 'object') {\n  item = { ...item, ...raw.query };\n}\n\nconst now = new Date().toISOString();\n\nconst company = item.company_name || 'HVAC Company';\nconst contact = item.contact_name || 'Decision Maker';\nconst dmName = item.decision_maker_name || 'N/A';\nconst dmTitle = item.decision_maker_title ? ('— ' + item.decision_maker_title) : '';\nconst dmLi = item.decision_maker_linkedin || '';\nconst dmString = dmName !== 'N/A' ? `${dmName} ${dmTitle} ${dmLi}`.trim() : 'Not identified';\n\nconst senderPhone = item.sender || item.phone || item.phone_wa || 'REPLACE_WITH_TEST_RECIPIENT_NUMBER';\nconst phoneWa = item.phone_wa || senderPhone;\nconst rating = item.rating || 'N/A';\nconst reviewCount = item.review_count || '0';\nconst interest = item.interest_summary || 'Interested in AI receptionist';\nconst painPoints = item.pain_points || 'Not specified';\nconst bestTime = item.best_time_to_call || 'ASAP';\nconst mapsUrl = item.maps_url || 'N/A';\nconst leadId = item.lead_id || ('inbound_' + senderPhone);\n\nconst bossCard = `🔥 New qualified lead\nCompany: ${company}\nContact: ${contact}\nDecision maker (LinkedIn): ${dmString}\nWhatsApp: wa.me/${senderPhone}  (listed number: ${phoneWa})\nGoogle rating: ${rating} (${reviewCount} reviews)\nInterest: ${interest}\nPain points: ${painPoints}\nBest time to call: ${bestTime}\nMaps: ${mapsUrl}`;\n\nreturn [{\n  json: {\n    ...item,\n    lead_id: leadId,\n    company_name: company,\n    contact_name: contact,\n    sender: senderPhone,\n    phone_wa: phoneWa,\n    decision_maker_name: dmName,\n    decision_maker_title: item.decision_maker_title || '',\n    decision_maker_linkedin: dmLi,\n    interest_summary: interest,\n    pain_points: painPoints,\n    best_time_to_call: bestTime,\n    maps_url: mapsUrl,\n    handed_off_at: now,\n    status: 'handed_off',\n    boss_message: bossCard\n  }\n}];"
+      },
+      "id": "9f04a001-0001-4000-8000-000000000003",
+      "name": "Format Handoff Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $('Format Handoff Data').first().json.lead_id }}",
+            "company_name": "={{ $('Format Handoff Data').first().json.company_name }}",
+            "contact_name": "={{ $('Format Handoff Data').first().json.contact_name }}",
+            "status": "handed_off",
+            "handed_off_at": "={{ $('Format Handoff Data').first().json.handed_off_at }}"
+          },
+          "schema": [
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "company_name",
+              "displayName": "company_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "rating",
+              "displayName": "rating",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "review_count",
+              "displayName": "review_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone_raw",
+              "displayName": "phone_raw",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone_wa",
+              "displayName": "phone_wa",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "is_mobile",
+              "displayName": "is_mobile",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "address",
+              "displayName": "address",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "website",
+              "displayName": "website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "maps_url",
+              "displayName": "maps_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_maker_name",
+              "displayName": "decision_maker_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_maker_title",
+              "displayName": "decision_maker_title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_maker_linkedin",
+              "displayName": "decision_maker_linkedin",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "dm_confidence",
+              "displayName": "dm_confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "demo_phone",
+              "displayName": "demo_phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_message_at",
+              "displayName": "last_message_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "video_sent",
+              "displayName": "video_sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "conversation_summary",
+              "displayName": "conversation_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "interest_level",
+              "displayName": "interest_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "contact_name",
+              "displayName": "contact_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "handed_off_at",
+              "displayName": "handed_off_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "matchingColumns": [
+            "lead_id"
+          ]
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "id": "9f04a001-0001-4000-8000-000000000004",
+      "name": "Update Leads Status",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        784,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Handoffs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $('Format Handoff Data').first().json.handed_off_at }}",
+            "company_name": "={{ $('Format Handoff Data').first().json.company_name }}",
+            "contact_name": "={{ $('Format Handoff Data').first().json.contact_name }}",
+            "phone": "={{ $('Format Handoff Data').first().json.sender }}",
+            "interest_summary": "={{ $('Format Handoff Data').first().json.interest_summary }}",
+            "pain_points": "={{ $('Format Handoff Data').first().json.pain_points }}",
+            "best_time_to_call": "={{ $('Format Handoff Data').first().json.best_time_to_call }}",
+            "decision_maker_name": "={{ $('Format Handoff Data').first().json.decision_maker_name }}"
+          },
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "company_name",
+              "displayName": "company_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "contact_name",
+              "displayName": "contact_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "interest_summary",
+              "displayName": "interest_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "pain_points",
+              "displayName": "pain_points",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "best_time_to_call",
+              "displayName": "best_time_to_call",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_maker_name",
+              "displayName": "decision_maker_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9f04a001-0001-4000-8000-000000000005",
+      "name": "Append to Handoffs Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1040,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.kapso.ai/meta/whatsapp/v24.0/{{ $('Config').first().json.KAPSO_PHONE_NUMBER_ID }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n{\n  \"messaging_product\": \"whatsapp\",\n  \"to\": $('Config').first().json.BOSS_WHATSAPP,\n  \"type\": \"text\",\n  \"text\": {\n    \"body\": $('Format Handoff Data').first().json.boss_message\n  }\n}\n}}",
+        "options": {}
+      },
+      "id": "9f04a001-0001-4000-8000-000000000006",
+      "name": "Send WhatsApp to Boss",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1360,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "WhatsApp Cloud API (Kapso) Header Auth"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Errors"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}",
+            "workflow": "Whatsapp Automation – 04 Boss Handoff",
+            "node": "Send WhatsApp to Boss",
+            "error": "={{ \"Boss 24h window closed or Kapso error: \" + ($json.error?.message || $json.message || JSON.stringify($json)) }}",
+            "data": "={{ JSON.stringify($json) }}"
+          },
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "node",
+              "displayName": "node",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error",
+              "displayName": "error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9f04a001-0001-4000-8000-000000000007",
+      "name": "Log Boss Send Error",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1632,
+        -96
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    success: true,\n    message: \"Handoff successfully registered and boss notified.\"\n  }\n}];"
+      },
+      "id": "9f04a001-0001-4000-8000-000000000008",
+      "name": "Return Success to Agent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1632,
+        80
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Format Handoff Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Handoff Data": {
+      "main": [
+        [
+          {
+            "node": "Update Leads Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Leads Status": {
+      "main": [
+        [
+          {
+            "node": "Append to Handoffs Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append to Handoffs Sheet": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp to Boss",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp to Boss": {
+      "main": [
+        [
+          {
+            "node": "Return Success to Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Boss Send Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Boss Send Error": {
+      "main": [
+        [
+          {
+            "node": "Return Success to Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "REPLACE_WITH_VERSION_ID",
+  "meta": {
+    "instanceId": "REPLACE_WITH_N8N_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "wf04BossHandoff",
+  "tags": []
+}

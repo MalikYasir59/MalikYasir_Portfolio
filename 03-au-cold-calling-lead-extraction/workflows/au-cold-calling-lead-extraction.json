@@ -1,0 +1,841 @@
+{
+  "name": "AU Cold Calling Lead Extraction",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "25fdb191-a0e1-590d-88ae-c8eb30f2c738",
+      "name": "When clicking ‘Test workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -2200,
+        200
+      ],
+      "notes": "Always runs Quick Test",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "formTitle": "Australia B2B Lead Extraction",
+        "formDescription": "Finds Australian businesses with no website, a mobile number and signs they need tech services. Run Quick Test first and check the Apify cost.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Execution Mode",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Quick Test (1 search, max 10 places)"
+                  },
+                  {
+                    "option": "Small Batch (1 niche, up to 15 leads)"
+                  },
+                  {
+                    "option": "Full Run (5 niches, up to 50 leads each)"
+                  }
+                ]
+              },
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "path": "au-lead-extraction",
+          "respondWithOptions": {
+            "values": {
+              "formSubmittedText": "Search started. Check the AU Leads and AU Search Log tabs in a few minutes."
+            }
+          }
+        }
+      },
+      "id": "29ead505-3cd1-52c2-a71e-461151ade611",
+      "name": "Form Trigger",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        -2200,
+        420
+      ],
+      "webhookId": "REPLACE_WITH_WEBHOOK_ID"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_GOOGLE_SHEET_ID/edit",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "AU Search Log",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "2757facc-8a8b-5060-8ea7-3f791d9a9bd7",
+      "name": "Read Search Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -1960,
+        300
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_GOOGLE_SHEET_ID/edit",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "AU Leads",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "27a43436-bb04-5393-800e-86a20723ee00",
+      "name": "Read Saved Leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -1740,
+        300
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ---------- EDIT YOUR TARGETS AND LIMITS HERE ----------\nconst config = {\n  pricePerPlaceUsd: 0.005,\n  monthlyBudgetUsd: 4.8,\n  scoreKeepEstimate: 0.7,\n  minPassRate: 0.2,\n  minScore: 4,\n  midMinReviews: 15,\n  midMaxReviews: 300,\n  modes: {\n    test:  { placesPerSearch: 10, niches: 1, maxSearchesPerNiche: 1,  targetPerNiche: 5 },\n    batch: { placesPerSearch: 15, niches: 1, maxSearchesPerNiche: 5,  targetPerNiche: 15 },\n    full:  { placesPerSearch: 20, niches: 5, maxSearchesPerNiche: 8, targetPerNiche: 50 }\n  },\n  niches: [\n    {\n      name: 'Builders and renovators', terms: ['building contractor'],\n      areas: ['Parramatta NSW', 'Liverpool NSW', 'Penrith NSW', 'Campbelltown NSW', 'Hornsby NSW', 'Blacktown NSW', 'Box Hill VIC', 'Footscray VIC', 'Ringwood VIC', 'Dandenong VIC', 'Frankston VIC', 'Geelong VIC'],\n      categories: 'builder|construction|contractor|renovat|carpent',\n      exclude: 'metricon|henley|simonds|hotondo|g\\\\.?\\\\s*j\\\\.?\\\\s*gardner|burbank|porter davis|mojo homes',\n      offer: 'Website with online quote requests'\n    },\n    {\n      name: 'Plumbers and electricians', terms: ['plumbing company', 'electrical contractor'],\n      areas: ['Parramatta NSW', 'Liverpool NSW', 'Penrith NSW', 'Campbelltown NSW', 'Hornsby NSW', 'Blacktown NSW', 'Box Hill VIC', 'Footscray VIC', 'Ringwood VIC', 'Dandenong VIC', 'Frankston VIC', 'Geelong VIC'],\n      categories: 'plumb|electric|gas',\n      exclude: 'jim.?s\\\\b|hire a hubby|o.?brien|metropolitan plumbing|fallon solutions|fantastic services',\n      offer: 'Website with booking and job enquiry automation'\n    },\n    {\n      name: 'Cleaning companies', terms: ['commercial cleaning company'],\n      areas: ['Parramatta NSW', 'Liverpool NSW', 'Penrith NSW', 'Campbelltown NSW', 'Hornsby NSW', 'Blacktown NSW', 'Box Hill VIC', 'Footscray VIC', 'Ringwood VIC', 'Dandenong VIC', 'Frankston VIC', 'Geelong VIC'],\n      categories: 'clean|janitor',\n      exclude: 'jim.?s\\\\b|fantastic services|absolute domestics|maid2match',\n      offer: 'Website with instant quote and booking form'\n    },\n    {\n      name: 'Removalists and transport', terms: ['removalist', 'courier service'],\n      areas: ['Parramatta NSW', 'Liverpool NSW', 'Penrith NSW', 'Campbelltown NSW', 'Hornsby NSW', 'Blacktown NSW', 'Box Hill VIC', 'Footscray VIC', 'Ringwood VIC', 'Dandenong VIC', 'Frankston VIC', 'Geelong VIC'],\n      categories: 'removal|mover|moving|courier|freight|transport|delivery|logistic',\n      exclude: '\\\\btoll\\\\b|linfox|startrack|australia post|team global express|\\\\bdhl\\\\b|fedex|\\\\btnt\\\\b|\\\\bups\\\\b|mainfreight|aramex|couriers please|sendle|grace removals|two men and a truck',\n      offer: 'Website with booking and job tracking'\n    },\n    {\n      name: 'Landscaping companies', terms: ['landscaping company'],\n      areas: ['Parramatta NSW', 'Liverpool NSW', 'Penrith NSW', 'Campbelltown NSW', 'Hornsby NSW', 'Blacktown NSW', 'Box Hill VIC', 'Footscray VIC', 'Ringwood VIC', 'Dandenong VIC', 'Frankston VIC', 'Geelong VIC'],\n      categories: 'landscap|garden|lawn|tree|paving',\n      exclude: 'jim.?s\\\\b|hire a hubby|bunnings',\n      offer: 'Website with project gallery and quote form'\n    }\n  ]\n};\n// --------------------------------------------------------\n\n// The safe default is Quick Test. A paid full run needs an explicit form choice.\nlet mode = 'test';\ntry {\n  const value = String($('Form Trigger').first().json['Execution Mode'] || '');\n  if (value.startsWith('Full Run')) mode = 'full';\n  else if (value.startsWith('Small Batch')) mode = 'batch';\n} catch (e) {}\n\nconst limits = config.modes[mode];\nconst clean = s => String(s || '').trim().toLowerCase();\nconst digits = s => String(s || '').replace(/\\D/g, '');\n\nconst logRows = $('Read Search Log').all().map(i => i.json).filter(r => r['Search'] || r['Date']);\nconst leadRows = $('Read Saved Leads').all().map(i => i.json).filter(r => r['Business Name'] || r['Phone no']);\n\nconst doneSearches = new Set(logRows.map(r => clean(r['Search'])));\nconst month = new Date().toISOString().slice(0, 7);\nconst placesThisMonth = logRows\n  .filter(r => String(r['Date'] || '').startsWith(month))\n  .reduce((sum, r) => sum + (Number(r['Places Returned']) || 0), 0);\nconst spentUsd = placesThisMonth * config.pricePerPlaceUsd;\nconst worstCaseUsd = limits.placesPerSearch * limits.maxSearchesPerNiche * limits.niches * config.pricePerPlaceUsd;\n\nif (spentUsd + worstCaseUsd > config.monthlyBudgetUsd) {\n  throw new Error(`Budget stop: logged spend is about $${spentUsd.toFixed(2)} this month and this run could add $${worstCaseUsd.toFixed(2)}, which is over the $${config.monthlyBudgetUsd} limit. No Apify run was started.`);\n}\n\nconst allSearches = [];\nfor (const niche of config.niches) {\n  for (const area of niche.areas) {\n    for (const term of niche.terms) {\n      const searchString = `${term} ${area} Australia`;\n      const state = area.split(' ').pop();\n      allSearches.push({ searchString, niche: niche.name, area, state });\n    }\n  }\n}\n\nconst open = allSearches.filter(s => !doneSearches.has(clean(s.searchString)));\nconst nicheNames = config.niches.map(n => n.name).filter(name => open.some(s => s.niche === name)).slice(0, limits.niches);\nif (!nicheNames.length) {\n  throw new Error('Every planned search is already in the AU Search Log. Add new areas in Plan Searches. No Apify run was started.');\n}\n\nconst queues = {};\nconst pilots = [];\nfor (const name of nicheNames) {\n  const list = open.filter(s => s.niche === name);\n  pilots.push(list[0]);\n  queues[name] = list.slice(1);\n}\n\nconst shared = {\n  mode,\n  limits,\n  config,\n  pilots,\n  queues,\n  savedPhones: leadRows.map(r => digits(r['Phone no'])).filter(Boolean),\n  savedPlaceIds: leadRows.map(r => String(r['Place ID'] || '')).filter(Boolean),\n  savedNames: leadRows.map(r => clean(r['Business Name'])).filter(Boolean)\n};\n\nreturn pilots.map(pilot => ({ json: { ...shared, pilot } }));"
+      },
+      "id": "dcf726b6-2e8b-5365-914e-57bc853bc5a4",
+      "name": "Plan Searches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1520,
+        300
+      ],
+      "notes": "Edit niches, areas and limits here",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.apify.com/v2/acts/compass~crawler-google-places/run-sync-get-dataset-items?timeout=180&maxTotalChargeUsd=0.5&maxItems={{ $json.limits.placesPerSearch }}&fields=title,categoryName,address,state,phone,phoneUnformatted,website,totalScore,reviewsCount,permanentlyClosed,temporarilyClosed,url,searchString,placeId",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ searchStringsArray: [$json.pilot.searchString], maxCrawledPlacesPerSearch: $json.limits.placesPerSearch, language: 'en', scrapePlaceDetailPage: false, scrapeContacts: false, maximumLeadsEnrichmentRecords: 0, scrapeDirectories: false, scrapeTableReservationProvider: false, scrapeReviewsPersonalData: false, maxImages: 0, maxReviews: 0, maxQuestions: 0, skipClosedPlaces: false, website: 'withoutWebsite' }) }}",
+        "options": {
+          "timeout": 200000
+        }
+      },
+      "id": "1d560fa2-9463-56a7-9acd-e70128d01103",
+      "name": "Apify Pilot Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1300,
+        300
+      ],
+      "retryOnFail": false,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Apify API Header Auth"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Free local filter. Nothing here calls Apify.\nconst plan = $('Plan Searches').first().json;\nconst { config } = plan;\nconst searches = [...plan.pilots, ...Object.values(plan.queues).flat()];\nconst byString = {};\nfor (const s of searches) byString[s.searchString.toLowerCase()] = s;\n\nconst isRemaining = $input.first().json && false;\nlet pairedSearches = plan.pilots;\nif (isRemaining) pairedSearches = $('Prepare Remaining Searches').all().map(i => i.json);\n\nfunction auPhone(raw) {\n  let d = String(raw || '').replace(/\\D/g, '');\n  if (!d) return null;\n  if (d.startsWith('0011')) d = d.slice(4);\n  if (d.startsWith('61')) d = '0' + d.slice(2);\n  else if (d.length === 9 && /^[2-478]/.test(d)) d = '0' + d;\n  if (/^04\\d{8}$/.test(d)) return { type: 'Mobile', key: d, formatted: `+61 ${d.slice(1, 4)} ${d.slice(4, 7)} ${d.slice(7)}` };\n  if (/^0[2378]\\d{8}$/.test(d)) return { type: 'Landline', key: d, formatted: `+61 ${d[1]} ${d.slice(2, 6)} ${d.slice(6)}` };\n  if (/^1[38]00\\d{6}$/.test(d)) return { type: 'Business line', key: d, formatted: `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}` };\n  if (/^13\\d{4}$/.test(d)) return { type: 'Business line', key: d, formatted: `${d.slice(0, 2)} ${d.slice(2, 4)} ${d.slice(4)}` };\n  return null;\n}\n\nfunction realWebsite(raw) {\n  const value = String(raw || '').trim();\n  if (!value || /^(null|undefined|none)$/i.test(value)) return '';\n  if (/facebook\\.com|instagram\\.com|tiktok\\.com|twitter\\.com|x\\.com|linkedin\\.com|youtube\\.com|google\\.com\\/maps/i.test(value)) return '';\n  return /^https?:\\/\\//i.test(value) ? value : `https://${value}`;\n}\n\nfunction cleanName(value) {\n  return String(value || '').toLowerCase()\n    .replace(/\\b(pty|ltd|limited|proprietary|group|australia|co|company)\\b/g, ' ')\n    .replace(/[^a-z0-9\\s]/g, ' ').replace(/\\s+/g, ' ').trim();\n}\n\nconst places = [];\nlet failedSearches = 0;\n$input.all().forEach(item => {\n  const data = item.json;\n  if (!data || data.error || (!data.title && !data.name)) {\n    if (data && data.error) failedSearches++;\n    return;\n  }\n  const paired = item.pairedItem && !Array.isArray(item.pairedItem) ? pairedSearches[item.pairedItem.item] : null;\n  const search = byString[String(data.searchString || '').trim().toLowerCase()] || paired || pairedSearches[0];\n  places.push({ place: data, search });\n});\n\nconst phoneCounts = {};\nfor (const { place } of places) {\n  const phone = auPhone(place.phoneUnformatted || place.phone);\n  if (phone) phoneCounts[phone.key] = (phoneCounts[phone.key] || 0) + 1;\n}\n\nconst good = [];\nconst rejected = [];\nconst searchStats = {};\n\nfor (const { place, search } of places) {\n  const niche = config.niches.find(n => n.name === search.niche);\n  const stat = searchStats[search.searchString] = searchStats[search.searchString] || { ...search, returned: 0, qualified: 0 };\n  stat.returned++;\n\n  const title = place.title || place.name;\n  const category = place.categoryName || '';\n  const address = place.address || '';\n  const reviews = parseInt(place.reviewsCount, 10) || 0;\n  const rating = parseFloat(place.totalScore) || 0;\n  const phone = auPhone(place.phoneUnformatted || place.phone);\n  const website = realWebsite(place.website);\n  const socialUrl = /facebook\\.com|instagram\\.com/i.test(String(place.website || '')) ? String(place.website).trim() : '';\n  const stateNames = { NSW: 'new south wales', VIC: 'victoria' };\n  const inState = new RegExp(`\\\\b${search.state}\\\\b`).test(address)\n    || String(place.state || '').toLowerCase() === stateNames[search.state];\n\n  let reason = '';\n  if (place.permanentlyClosed || place.temporarilyClosed) reason = 'Closed';\n  else if (website) reason = 'Has a website';\n  else if (!phone) reason = 'No valid Australian phone number';\n  else if (phone.type !== 'Mobile') reason = `Not a mobile number (${phone.type})`;\n  else if (!inState) reason = `Outside ${search.state}`;\n  else if (!new RegExp(niche.categories, 'i').test(`${category} ${title}`)) reason = `Wrong category (${category || 'none listed'})`;\n  else if (new RegExp(niche.exclude, 'i').test(title)) reason = 'Franchise, bank or large chain';\n  else if (reviews < config.midMinReviews) reason = `Too small for mid-range (${reviews} reviews)`;\n  else if (reviews > config.midMaxReviews) reason = `Too large for mid-range (${reviews} reviews)`;\n  else if (phoneCounts[phone.key] >= 3) reason = 'Phone shared by several listings';\n  else if (/^(best|cheap|top\\s+\\d+)\\s+|24\\/7|lowest price/i.test(title)) reason = 'Keyword spam name';\n\n  if (reason) {\n    rejected.push({\n      Area: search.area, Niche: search.niche, Business: title, Category: category, Address: address,\n      Website: website || 'None', 'Maps link': place.url || '', Phone: phone ? phone.formatted : String(place.phone || ''),\n      'Rejection Reason': reason, Details: `${reviews} reviews, ${rating} rating`\n    });\n    continue;\n  }\n\n  stat.qualified++;\n  good.push({\n    placeId: place.placeId || '', title, cleanBiz: cleanName(title), category, address,\n    area: search.area, state: search.state, niche: search.niche, offer: niche.offer,\n    phone: phone.formatted, phoneKey: phone.key, phoneType: phone.type,\n    socialUrl, reviews, rating, mapsLink: place.url || ''\n  });\n}\n\nreturn [{\n  json: {\n    good,\n    rejected,\n    searchStats: Object.values(searchStats),\n    returned: places.length,\n    qualified: good.length,\n    failedSearches\n  }\n}];"
+      },
+      "id": "fcfb3bdc-d773-564f-bd67-82d3ade3f26e",
+      "name": "Qualify Pilot Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1080,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Decides, for each niche, whether paying for more searches is worthwhile.\nconst plan = $('Plan Searches').first().json;\nconst result = $input.first().json;\nconst { limits, config, mode, queues, pilots } = plan;\n\nif (!result.returned && result.failedSearches) {\n  throw new Error('Apify failed on every first search. Check the Apify credential and your remaining credit.');\n}\n\nconst notes = [];\nconst extra = {};\nlet extraSearches = 0;\nconst qualifiedTarget = Math.ceil(limits.targetPerNiche / config.scoreKeepEstimate);\n\nfor (const pilot of pilots) {\n  const stat = result.searchStats.find(s => s.searchString === pilot.searchString) || { returned: 0, qualified: 0 };\n  const passRate = stat.returned ? stat.qualified / stat.returned : 0;\n  const label = `${pilot.niche}: ${Math.round(passRate * 100)}%`;\n\n  if (mode === 'test') { notes.push(`${label}, Quick Test finished`); continue; }\n  if (!stat.returned) { notes.push(`${pilot.niche}: stopped, no places returned`); continue; }\n  if (passRate < config.minPassRate) { notes.push(`${label}, stopped below the ${Math.round(config.minPassRate * 100)}% minimum`); continue; }\n  if (stat.qualified >= qualifiedTarget) { notes.push(`${label}, target reached`); continue; }\n\n  const yieldPerSearch = limits.placesPerSearch * passRate;\n  const wanted = Math.ceil((qualifiedTarget - stat.qualified) / yieldPerSearch);\n  const count = Math.min(wanted, limits.maxSearchesPerNiche - 1, queues[pilot.niche].length);\n  if (count > 0) {\n    extra[pilot.niche] = count;\n    extraSearches += count;\n    notes.push(`${label}, ${count} more search(es)`);\n  } else {\n    notes.push(`${label}, no searches left`);\n  }\n}\n\nreturn [{ json: { runMore: extraSearches > 0, extra, extraSearches, reason: notes.join('; ') } }];"
+      },
+      "id": "5bf18be6-c7a8-557f-9376-3ad61681d045",
+      "name": "Quality Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -860,
+        300
+      ],
+      "notes": "Stops before more Apify spend",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5be1b833-0b84-567a-bd50-15ef0af629e0",
+              "leftValue": "={{ $json.runMore }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3943a1ae-579d-573d-9aea-92977c9d4345",
+      "name": "Run More Searches?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const plan = $('Plan Searches').first().json;\nconst gate = $input.first().json;\nconst searches = [];\nfor (const [niche, count] of Object.entries(gate.extra)) {\n  searches.push(...plan.queues[niche].slice(0, count));\n}\nreturn searches.map(search => ({\n  json: { ...search, placesPerSearch: plan.limits.placesPerSearch }\n}));"
+      },
+      "id": "a91ef8d9-8ebb-5118-9d43-8bf121ee4ec8",
+      "name": "Prepare Remaining Searches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -420,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.apify.com/v2/acts/compass~crawler-google-places/run-sync-get-dataset-items?timeout=180&maxTotalChargeUsd=0.5&maxItems={{ $json.placesPerSearch }}&fields=title,categoryName,address,state,phone,phoneUnformatted,website,totalScore,reviewsCount,permanentlyClosed,temporarilyClosed,url,searchString,placeId",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ searchStringsArray: [$json.searchString], maxCrawledPlacesPerSearch: $json.placesPerSearch, language: 'en', scrapePlaceDetailPage: false, scrapeContacts: false, maximumLeadsEnrichmentRecords: 0, scrapeDirectories: false, scrapeTableReservationProvider: false, scrapeReviewsPersonalData: false, maxImages: 0, maxReviews: 0, maxQuestions: 0, skipClosedPlaces: false, website: 'withoutWebsite' }) }}",
+        "options": {
+          "timeout": 200000
+        }
+      },
+      "id": "1d2fc5a8-957a-593e-b08d-62da09a57236",
+      "name": "Apify Remaining Searches",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -200,
+        120
+      ],
+      "retryOnFail": false,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Apify API Header Auth"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Free local filter. Nothing here calls Apify.\nconst plan = $('Plan Searches').first().json;\nconst { config } = plan;\nconst searches = [...plan.pilots, ...Object.values(plan.queues).flat()];\nconst byString = {};\nfor (const s of searches) byString[s.searchString.toLowerCase()] = s;\n\nconst isRemaining = $input.first().json && true;\nlet pairedSearches = plan.pilots;\nif (isRemaining) pairedSearches = $('Prepare Remaining Searches').all().map(i => i.json);\n\nfunction auPhone(raw) {\n  let d = String(raw || '').replace(/\\D/g, '');\n  if (!d) return null;\n  if (d.startsWith('0011')) d = d.slice(4);\n  if (d.startsWith('61')) d = '0' + d.slice(2);\n  else if (d.length === 9 && /^[2-478]/.test(d)) d = '0' + d;\n  if (/^04\\d{8}$/.test(d)) return { type: 'Mobile', key: d, formatted: `+61 ${d.slice(1, 4)} ${d.slice(4, 7)} ${d.slice(7)}` };\n  if (/^0[2378]\\d{8}$/.test(d)) return { type: 'Landline', key: d, formatted: `+61 ${d[1]} ${d.slice(2, 6)} ${d.slice(6)}` };\n  if (/^1[38]00\\d{6}$/.test(d)) return { type: 'Business line', key: d, formatted: `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}` };\n  if (/^13\\d{4}$/.test(d)) return { type: 'Business line', key: d, formatted: `${d.slice(0, 2)} ${d.slice(2, 4)} ${d.slice(4)}` };\n  return null;\n}\n\nfunction realWebsite(raw) {\n  const value = String(raw || '').trim();\n  if (!value || /^(null|undefined|none)$/i.test(value)) return '';\n  if (/facebook\\.com|instagram\\.com|tiktok\\.com|twitter\\.com|x\\.com|linkedin\\.com|youtube\\.com|google\\.com\\/maps/i.test(value)) return '';\n  return /^https?:\\/\\//i.test(value) ? value : `https://${value}`;\n}\n\nfunction cleanName(value) {\n  return String(value || '').toLowerCase()\n    .replace(/\\b(pty|ltd|limited|proprietary|group|australia|co|company)\\b/g, ' ')\n    .replace(/[^a-z0-9\\s]/g, ' ').replace(/\\s+/g, ' ').trim();\n}\n\nconst places = [];\nlet failedSearches = 0;\n$input.all().forEach(item => {\n  const data = item.json;\n  if (!data || data.error || (!data.title && !data.name)) {\n    if (data && data.error) failedSearches++;\n    return;\n  }\n  const paired = item.pairedItem && !Array.isArray(item.pairedItem) ? pairedSearches[item.pairedItem.item] : null;\n  const search = byString[String(data.searchString || '').trim().toLowerCase()] || paired || pairedSearches[0];\n  places.push({ place: data, search });\n});\n\nconst phoneCounts = {};\nfor (const { place } of places) {\n  const phone = auPhone(place.phoneUnformatted || place.phone);\n  if (phone) phoneCounts[phone.key] = (phoneCounts[phone.key] || 0) + 1;\n}\n\nconst good = [];\nconst rejected = [];\nconst searchStats = {};\n\nfor (const { place, search } of places) {\n  const niche = config.niches.find(n => n.name === search.niche);\n  const stat = searchStats[search.searchString] = searchStats[search.searchString] || { ...search, returned: 0, qualified: 0 };\n  stat.returned++;\n\n  const title = place.title || place.name;\n  const category = place.categoryName || '';\n  const address = place.address || '';\n  const reviews = parseInt(place.reviewsCount, 10) || 0;\n  const rating = parseFloat(place.totalScore) || 0;\n  const phone = auPhone(place.phoneUnformatted || place.phone);\n  const website = realWebsite(place.website);\n  const socialUrl = /facebook\\.com|instagram\\.com/i.test(String(place.website || '')) ? String(place.website).trim() : '';\n  const stateNames = { NSW: 'new south wales', VIC: 'victoria' };\n  const inState = new RegExp(`\\\\b${search.state}\\\\b`).test(address)\n    || String(place.state || '').toLowerCase() === stateNames[search.state];\n\n  let reason = '';\n  if (place.permanentlyClosed || place.temporarilyClosed) reason = 'Closed';\n  else if (website) reason = 'Has a website';\n  else if (!phone) reason = 'No valid Australian phone number';\n  else if (phone.type !== 'Mobile') reason = `Not a mobile number (${phone.type})`;\n  else if (!inState) reason = `Outside ${search.state}`;\n  else if (!new RegExp(niche.categories, 'i').test(`${category} ${title}`)) reason = `Wrong category (${category || 'none listed'})`;\n  else if (new RegExp(niche.exclude, 'i').test(title)) reason = 'Franchise, bank or large chain';\n  else if (reviews < config.midMinReviews) reason = `Too small for mid-range (${reviews} reviews)`;\n  else if (reviews > config.midMaxReviews) reason = `Too large for mid-range (${reviews} reviews)`;\n  else if (phoneCounts[phone.key] >= 3) reason = 'Phone shared by several listings';\n  else if (/^(best|cheap|top\\s+\\d+)\\s+|24\\/7|lowest price/i.test(title)) reason = 'Keyword spam name';\n\n  if (reason) {\n    rejected.push({\n      Area: search.area, Niche: search.niche, Business: title, Category: category, Address: address,\n      Website: website || 'None', 'Maps link': place.url || '', Phone: phone ? phone.formatted : String(place.phone || ''),\n      'Rejection Reason': reason, Details: `${reviews} reviews, ${rating} rating`\n    });\n    continue;\n  }\n\n  stat.qualified++;\n  good.push({\n    placeId: place.placeId || '', title, cleanBiz: cleanName(title), category, address,\n    area: search.area, state: search.state, niche: search.niche, offer: niche.offer,\n    phone: phone.formatted, phoneKey: phone.key, phoneType: phone.type,\n    socialUrl, reviews, rating, mapsLink: place.url || ''\n  });\n}\n\nreturn [{\n  json: {\n    good,\n    rejected,\n    searchStats: Object.values(searchStats),\n    returned: places.length,\n    qualified: good.length,\n    failedSearches\n  }\n}];"
+      },
+      "id": "ce4d3d89-2225-5c0d-8af3-bbb4163b1ee6",
+      "name": "Qualify Remaining Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        20,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const plan = $('Plan Searches').first().json;\nconst clean = s => String(s || '').trim().toLowerCase();\nconst pilot = $('Qualify Pilot Results').first().json;\nconst gate = $('Quality Gate').first().json;\nlet batch = null;\ntry { batch = $('Qualify Remaining Results').first().json; } catch (e) {}\n\nconst good = [...pilot.good, ...(batch ? batch.good : [])];\nconst rejected = [...pilot.rejected, ...(batch ? batch.rejected : [])];\nconst searchStats = [...pilot.searchStats, ...(batch ? batch.searchStats : [])];\n\nconst seenPhones = new Set(plan.savedPhones.map(p => p.replace(/^61/, '0')));\nconst seenIds = new Set(plan.savedPlaceIds);\nconst seenNames = new Set(plan.savedNames);\nconst unique = [];\n\nfor (const lead of good) {\n  const duplicate = seenPhones.has(lead.phoneKey)\n    || (lead.placeId && seenIds.has(lead.placeId))\n    || seenNames.has(clean(lead.title));\n  if (duplicate) {\n    rejected.push({\n      Area: lead.area, Niche: lead.niche, Business: lead.title, Category: lead.category, Address: lead.address,\n      Website: lead.website || 'None', 'Maps link': lead.mapsLink, Phone: lead.phone,\n      'Rejection Reason': 'Duplicate of a saved lead', Details: ''\n    });\n    continue;\n  }\n  seenPhones.add(lead.phoneKey);\n  if (lead.placeId) seenIds.add(lead.placeId);\n  seenNames.add(clean(lead.title));\n  unique.push(lead);\n}\n\nreturn [{ json: { good: unique, rejected, searchStats, gateReason: gate.reason } }];"
+      },
+      "id": "5fe5532a-26a7-5adc-9ae3-fbfc801f2503",
+      "name": "Combine and Remove Duplicates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return ($input.first().json.good || []).map(lead => ({ json: lead }));"
+      },
+      "id": "c5c45106-0b08-5d19-b8aa-3125cc02b214",
+      "name": "Split Qualified Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://google.serper.dev/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ q: '\"' + $json.title + '\" ' + $json.area, gl: 'au', num: 10 }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "7f42cf7d-7252-5977-a337-e818fc5c55bb",
+      "name": "Research Business (Serper)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        120
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Serper API Header Auth"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "notes": "Checks for hidden websites and tech need",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Business research from Google results, using one Serper search per lead.\nconst plan = $('Plan Searches').first().json;\nconst leads = $('Split Qualified Leads').all().map(i => i.json);\nconst pages = $input.all().map(i => i.json || {});\nconst { config, limits } = plan;\n\nconst known = /(^|\\.)(facebook|instagram|linkedin|youtube|tiktok|twitter|x|yelp|yellowpages|truelocal|hotfrog|localsearch|startlocal|whitepages|hipages|oneflare|serviceseeking|airtasker|seek|indeed|jora|careerone|google|apple|bing|wikipedia|cylex|dlook|aussieweb|productreview|wordofmouth|nicelocal|mapquest|opencorporates|zoominfo|rocketreach|dnb|bark)\\.[a-z.]+$|\\.gov\\.au$/;\nconst generic = new Set(['plumbing', 'plumber', 'plumbers', 'electrical', 'electric', 'electrician', 'electricians', 'cleaning', 'cleaners', 'building', 'builders', 'builder', 'construction', 'services', 'service', 'landscaping', 'landscapes', 'gardens', 'removals', 'removalist', 'removalists', 'transport', 'courier', 'couriers', 'solutions', 'contractors', 'contracting', 'commercial', 'sydney', 'melbourne', 'geelong', 'west', 'east', 'north', 'south', 'western', 'eastern', 'northern', 'southern', 'home', 'homes', 'best', 'professional', 'the', 'and']);\n\nfunction hostOf(link) {\n  const match = String(link || '').match(/^https?:\\/\\/(?:www\\.)?([^\\/?#:]+)/i);\n  return match ? match[1].toLowerCase() : '';\n}\n\nconst scored = leads.map((lead, index) => {\n  const page = pages[index] || {};\n  const organic = Array.isArray(page.organic) ? page.organic : null;\n  const tokens = lead.cleanBiz.split(' ').filter(word => word.length >= 4 && !generic.has(word));\n  const relevant = (organic || []).filter(row => {\n    const words = `${row.title || ''} ${row.snippet || ''}`.toLowerCase();\n    return tokens.length ? tokens.some(token => words.includes(token)) : words.includes(lead.cleanBiz);\n  });\n  const hosts = relevant.map(row => hostOf(row.link));\n  const graphSite = page.knowledgeGraph ? (page.knowledgeGraph.website || '') : '';\n  const graphOwn = graphSite && !known.test(hostOf(graphSite)) ? graphSite : '';\n  const compact = host => host.replace(/[^a-z0-9]/g, '');\n  const ownRow = relevant.find(row => {\n    const host = hostOf(row.link);\n    return host && !known.test(host) && tokens.some(token => compact(host).includes(token));\n  });\n  const foundWebsite = graphOwn || (ownRow ? ownRow.link : '');\n\n  const social = lead.socialUrl || (relevant.find(row => /facebook\\.com|instagram\\.com/i.test(hostOf(row.link))) || {}).link || '';\n  const paidLeads = hosts.some(host => /hipages|oneflare|serviceseeking|airtasker/.test(host));\n  const hiring = hosts.some(host => /seek\\.com|indeed|jora|careerone/.test(host));\n  const company = /\\bpty\\.?\\s*ltd\\b/i.test(relevant.map(row => `${row.title || ''} ${row.snippet || ''}`).join(' ')) || /\\bpty\\b/i.test(lead.title);\n\n  const researched = organic !== null;\n  const score = Math.min(10,\n    (researched && !foundWebsite ? 3 : 0)\n    + (social ? 2 : 0)\n    + (paidLeads ? 2 : 0)\n    + (hiring ? 2 : 0)\n    + (lead.reviews >= 50 ? 1 : 0)\n    + (company ? 1 : 0));\n\n  const signals = [\n    researched ? 'No website found in Google' : 'Research failed',\n    social ? 'Social page only' : '',\n    paidLeads ? 'Uses paid lead sites' : '',\n    hiring ? 'Hiring' : '',\n    company ? 'Company structure found' : '',\n    `${lead.reviews} reviews`,\n    lead.rating ? `${lead.rating} rating` : ''\n  ].filter(Boolean).join(' | ');\n\n  const size = lead.reviews >= 50 || hiring || company ? 'Likely mid-range' : 'Possible mid-range';\n  return { ...lead, score, signals, social, foundWebsite, size, techNeed: score >= 6 ? 'High' : score >= config.minScore ? 'Medium' : 'Low' };\n}).sort((a, b) => b.score - a.score || b.reviews - a.reviews);\n\nconst perNiche = {};\nconst keep = scored.filter(lead => {\n  if (lead.foundWebsite || lead.score < config.minScore) return false;\n  perNiche[lead.niche] = (perNiche[lead.niche] || 0) + 1;\n  return perNiche[lead.niche] <= limits.targetPerNiche;\n});\n\nconst low = scored.filter(lead => !keep.includes(lead)).map(lead => ({\n  Area: lead.area, Niche: lead.niche, Business: lead.title, Category: lead.category, Address: lead.address,\n  Website: lead.foundWebsite || 'None', 'Maps link': lead.mapsLink, Phone: lead.phone,\n  'Rejection Reason': lead.foundWebsite ? 'Website found in Google'\n    : lead.score < config.minScore ? `Low tech need (${lead.score}/10)` : 'Over the lead target for this run',\n  Details: lead.signals\n}));\n\nreturn [{ json: { keep, low } }];"
+      },
+      "id": "b0c67cbc-0c5e-57cb-b168-3f3079a61dbe",
+      "name": "Score Tech Need",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return ($input.first().json.keep || []).map(lead => ({ json: lead }));"
+      },
+      "id": "69e636e7-3dc8-55c9-9dac-c14d2dc0e48c",
+      "name": "Split Best Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://google.serper.dev/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ q: '\"' + $json.title + '\" ' + $json.area + ' (owner OR director OR principal OR founder OR partner OR \"managing director\")', gl: 'au', num: 5 }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "2240523d-f5ee-59bb-8756-ed4bc079d6b4",
+      "name": "Search Decision Maker (Serper)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1340,
+        40
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Serper API Header Auth"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keeps one row per lead and never invents a decision maker's name.\nconst leads = $('Split Best Leads').all().map(i => i.json);\nconst results = $input.all().map(i => i.json || {});\nconst titles = 'Licensee in Charge|Managing Principal|Principal|Managing Director|Managing Partner|Director|Founder|Co-Founder|Owner|Partner|CEO|General Manager';\nconst name = \"[A-Z][a-z'’-]+(?:\\\\s+[A-Z][a-z'’-]+){1,2}\";\nconst patterns = [\n  new RegExp(`(${name})\\\\s*(?:[-–—,:|]|is the|is a|is our)\\\\s*(?:the\\\\s+|our\\\\s+)?(${titles})\\\\b`),\n  new RegExp(`\\\\b(${titles})\\\\s*(?:[-–—,:|]|is)\\\\s*(${name})`)\n];\nconst blocked = /plumbing|electrical|cleaning|building|builders?|construction|landscap|removal|freight|logistics|transport|courier|services|solutions|group|team|company|australia|sydney|melbourne|contact|about|meet|our|the/i;\n\nfunction findPerson(result, lead) {\n  const text = (result.organic || []).map(o => `${o.title || ''}. ${o.snippet || ''}`).join(' ');\n  for (const pattern of patterns) {\n    for (const match of text.matchAll(new RegExp(pattern.source, 'g'))) {\n      const first = /^[A-Z][a-z'’-]+\\s/.test(match[1]) && !new RegExp(`^(${titles})$`).test(match[1]);\n      const person = first ? match[1] : match[2];\n      const role = first ? match[2] : match[1];\n      const business = lead.cleanBiz || '';\n      if (!person || blocked.test(person) || business.includes(person.toLowerCase())) continue;\n      return `${person} - ${role}`;\n    }\n  }\n  return '';\n}\n\nreturn leads.map((lead, index) => {\n  const person = findPerson(results[index] || {}, lead);\n  return {\n    json: {\n      'Place ID': lead.placeId,\n      'Business Name': lead.title,\n      Niche: lead.niche,\n      Area: lead.area,\n      State: lead.state,\n      'Phone no': `'${lead.phone}`,\n      'DNCR Status': 'Not washed',\n      'Decision Maker Name': person || 'Ask for the owner',\n      'Name Status': person ? 'Unverified, confirm on call' : 'Not found',\n      'Website Status': 'No website found',\n      'Social Page': lead.social || '',\n      'Tech Need': lead.techNeed,\n      'Tech Need Score': lead.score,\n      'Size Estimate': lead.size,\n      'Call Offer': lead.offer,\n      Remarks: lead.signals,\n      'Business Category': lead.category,\n      'Google Map location link': lead.mapsLink\n    }\n  };\n});"
+      },
+      "id": "5663f65a-d3e3-51de-a89f-b857ad1bb810",
+      "name": "Format Final Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_GOOGLE_SHEET_ID/edit",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "AU Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "f83d58dd-98e6-57bf-931e-5be2810d13bd",
+      "name": "Save Leads to AU Leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1780,
+        40
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return ($input.first().json.low || []).map(row => ({ json: row }));"
+      },
+      "id": "d9811b1d-f7aa-5731-aca1-43b90f31536e",
+      "name": "Prepare Low Score Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return ($input.first().json.rejected || []).map(row => ({ json: row }));"
+      },
+      "id": "7a88a60a-fea7-531a-b645-998a2d638d50",
+      "name": "Prepare Rejected Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_GOOGLE_SHEET_ID/edit",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "AU Rejected",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "b7a748eb-c6e0-565e-aa07-33bb9bc4ea6c",
+      "name": "Save to AU Rejected",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1780,
+        320
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nconst plan = $('Plan Searches').first().json;\nconst date = new Date().toISOString().slice(0, 10);\nreturn (data.searchStats || []).map(stat => ({\n  json: {\n    Date: date,\n    Search: stat.searchString,\n    Niche: stat.niche,\n    Area: stat.area,\n    'Places Returned': stat.returned,\n    Qualified: stat.qualified,\n    Mode: plan.mode,\n    Result: data.gateReason\n  }\n}));"
+      },
+      "id": "6b53c328-4684-51a8-8e87-5654ca39f652",
+      "name": "Prepare Search Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_GOOGLE_SHEET_ID/edit",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "AU Search Log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "f6c88408-ca7a-520c-9b20-1ac9afdb0697",
+      "name": "Save to AU Search Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1780,
+        500
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When clicking ‘Test workflow’": {
+      "main": [
+        [
+          {
+            "node": "Read Search Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Form Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read Search Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Search Log": {
+      "main": [
+        [
+          {
+            "node": "Read Saved Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Saved Leads": {
+      "main": [
+        [
+          {
+            "node": "Plan Searches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Searches": {
+      "main": [
+        [
+          {
+            "node": "Apify Pilot Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify Pilot Search": {
+      "main": [
+        [
+          {
+            "node": "Qualify Pilot Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qualify Pilot Results": {
+      "main": [
+        [
+          {
+            "node": "Quality Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quality Gate": {
+      "main": [
+        [
+          {
+            "node": "Run More Searches?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run More Searches?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Remaining Searches",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Combine and Remove Duplicates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Remaining Searches": {
+      "main": [
+        [
+          {
+            "node": "Apify Remaining Searches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify Remaining Searches": {
+      "main": [
+        [
+          {
+            "node": "Qualify Remaining Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qualify Remaining Results": {
+      "main": [
+        [
+          {
+            "node": "Combine and Remove Duplicates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine and Remove Duplicates": {
+      "main": [
+        [
+          {
+            "node": "Split Qualified Leads",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prepare Rejected Leads",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prepare Search Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Qualified Leads": {
+      "main": [
+        [
+          {
+            "node": "Research Business (Serper)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Research Business (Serper)": {
+      "main": [
+        [
+          {
+            "node": "Score Tech Need",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score Tech Need": {
+      "main": [
+        [
+          {
+            "node": "Split Best Leads",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prepare Low Score Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Best Leads": {
+      "main": [
+        [
+          {
+            "node": "Search Decision Maker (Serper)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Decision Maker (Serper)": {
+      "main": [
+        [
+          {
+            "node": "Format Final Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Final Leads": {
+      "main": [
+        [
+          {
+            "node": "Save Leads to AU Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Low Score Leads": {
+      "main": [
+        [
+          {
+            "node": "Save to AU Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Rejected Leads": {
+      "main": [
+        [
+          {
+            "node": "Save to AU Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Search Log": {
+      "main": [
+        [
+          {
+            "node": "Save to AU Search Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

@@ -1,0 +1,164 @@
+{
+  "name": "n8n Intake Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ghl-onboard-intake",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "57b9733a-babb-4018-a7b6-33d14c4d836d",
+      "name": "Webhook",
+      "webhookId": "REPLACE_WITH_WEBHOOK_ID"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $json.body || $json;\nconst cf = body.customFields || body.customField || (body.contact && body.contact.customFields) || [];\n\nfunction getCF(nameMatch) {\n  const f = (Array.isArray(cf) ? cf : []).find(c => (c.key || c.name || '').toLowerCase().includes(nameMatch));\n  return f ? (f.field_value || f.value || '') : '';\n}\n\nreturn [{\n  json: {\n    location_id: body.locationId || body.location_id || (body.location && body.location.id) || '',\n    sales_nav_url: getCF('sales nav'),\n    outreach_mode: (getCF('outreach mode') || 'standard').toLowerCase()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "ea7f4186-9229-4ea2-8bcf-d469ac413323",
+      "name": "Parse GHL Payload"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO pending_onboarding (location_id, sales_nav_url, outreach_mode)\nVALUES ($1, $2, $3)\nON CONFLICT (location_id) DO UPDATE SET\n  sales_nav_url = EXCLUDED.sales_nav_url,\n  outreach_mode = EXCLUDED.outreach_mode,\n  created_at = now();",
+        "options": {
+          "queryReplacement": "=={{ [$json.location_id, $json.sales_nav_url, $json.outreach_mode] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        448,
+        0
+      ],
+      "id": "e450df54-847b-4631-854c-ad14012d8297",
+      "name": "Stash in Postgres",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR_UNIPILE_DSN.unipile.com/api/v1/hosted/accounts/link",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-KEY",
+              "value": "REPLACE_WITH_API_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"type\": \"create\",\n  \"providers\": [\"LINKEDIN\"],\n  \"api_url\": \"https://YOUR_UNIPILE_DSN.unipile.com\",\n  \"name\": \"{{ $('Parse GHL Payload').item.json.location_id }}\",\n  \"success_redirect_url\": \"https://YOUR_APP_DOMAIN/onboarding-page\",\n  \"notify_url\": \"https://YOUR_N8N_DOMAIN/webhook/unipile-auth-complete\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        672,
+        0
+      ],
+      "id": "d92d2e80-dcd9-4ec7-b9a0-ef050e076ca4",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"auth_url\": \"{{ $json.url }}\" }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        896,
+        0
+      ],
+      "id": "7957ae04-41e6-43ad-9296-017416211664",
+      "name": "Generate Unipile Link"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Parse GHL Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse GHL Payload": {
+      "main": [
+        [
+          {
+            "node": "Stash in Postgres",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stash in Postgres": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Generate Unipile Link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "REPLACE_WITH_VERSION_ID",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "REPLACE_WITH_N8N_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "REPLACE_WITH_WORKFLOW_ID",
+  "tags": []
+}

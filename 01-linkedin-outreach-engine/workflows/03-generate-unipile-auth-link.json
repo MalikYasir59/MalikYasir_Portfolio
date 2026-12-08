@@ -1,0 +1,73 @@
+{
+  "name": "Generate Unipile Auth Link",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "ecafcf37-fbdd-411d-b892-c8470cfd3de7",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR_UNIPILE_DSN.unipile.com/api/v1/hosted/accounts/link",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-KEY",
+              "value": "REPLACE_WITH_API_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"type\": \"create\",\n  \"providers\": [\"LINKEDIN\"],\n  \"api_url\": \"https://YOUR_UNIPILE_DSN.unipile.com\",\n  \"name\": \"LinkedIn Onboarding\",\n  \"expiresOn\": \"2026-09-18T00:00:00.000Z\",\n  \"success_redirect_url\": \"https://YOUR_APP_DOMAIN/onboarding-page\",\n  \"notify_url\": \"https://YOUR_N8N_DOMAIN/webhook/unipile-auth-complete\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "51854f6d-eeae-4cd6-9685-d2eb04343e78",
+      "name": "HTTP Request"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "REPLACE_WITH_VERSION_ID",
+  "meta": {
+    "instanceId": "REPLACE_WITH_N8N_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "REPLACE_WITH_WORKFLOW_ID",
+  "tags": []
+}

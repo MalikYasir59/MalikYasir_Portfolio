@@ -1,0 +1,1175 @@
+{
+  "name": "Whatsapp Automation – 01 Lead Scraper (Serper)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### ⚙️ GLOBAL CONFIG\nCentralized environment parameters and constants.",
+        "height": 260,
+        "width": 220,
+        "color": 4
+      },
+      "id": "9f01a001-0001-4000-8000-000000000091",
+      "name": "Sticky Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        192,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 🔍 STEP 1: SERPER MAPS SCRAPER\nGenerates 18 search tasks (6 Dubai HVAC queries × 3 pages).\nIterates with a 1-second delay between calls for API compliance.\nLogs API errors to the \"Errors\" sheet.",
+        "height": 440,
+        "width": 1140,
+        "color": 6
+      },
+      "id": "9f01a001-0001-4000-8000-000000000092",
+      "name": "Sticky Scraper",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        384,
+        -736
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 🎯 STEP 2: FILTER & DEDUPE\n- Keeps rating > 0 AND rating < 3 AND ratingCount >= 3\n- Normalizes phone numbers to digits-only E.164 (UAE +971)\n- Identifies mobile numbers (+9715...)\n- Flags landlines/toll-frees as \"invalid\"\n- Dedupes by cid and phone",
+        "height": 280,
+        "width": 480,
+        "color": 5
+      },
+      "id": "9f01a001-0001-4000-8000-000000000093",
+      "name": "Sticky Filter",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        448,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 👔 STEP 3: LINKEDIN DECISION-MAKER ENRICHMENT\nFor UAE mobile leads only, searches Google Serper for LinkedIn profiles\n(Owner, Founder, CEO, Managing Director, Operations Manager).\nExtracts decision maker details and calculates dm_confidence (\"high\"/\"low\").",
+        "height": 420,
+        "width": 900,
+        "color": 7
+      },
+      "id": "9f01a001-0001-4000-8000-000000000094",
+      "name": "Sticky Enrichment",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1616,
+        -672
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 📊 STEP 4 & 5: GOOGLE SHEETS UPSERT & METRICS\nCombines mobile and invalid leads, upserts into Google Sheet (\"Leads\" tab)\nmatched by lead_id, and calculates final metric counts.",
+        "height": 380,
+        "width": 780,
+        "color": 3
+      },
+      "id": "9f01a001-0001-4000-8000-000000000095",
+      "name": "Sticky Sheets",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1280,
+        544
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "9f01a001-0001-4000-8000-000000000001",
+      "name": "When clicking 'Test workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "KAPSO_PHONE_NUMBER_ID",
+              "value": "REPLACE_WITH_WHATSAPP_PHONE_NUMBER_ID",
+              "type": "string"
+            },
+            {
+              "id": "c2",
+              "name": "BOSS_WHATSAPP",
+              "value": "REPLACE_WITH_OWNER_WHATSAPP_NUMBER",
+              "type": "string"
+            },
+            {
+              "id": "c3",
+              "name": "DEMO_MODE",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "c4",
+              "name": "DEMO_RECIPIENTS",
+              "value": "={{ [\"REPLACE_WITH_TEST_RECIPIENT_NUMBER\"] }}",
+              "type": "array"
+            },
+            {
+              "id": "c5",
+              "name": "DEMO_VIDEO_URL",
+              "value": "https://YOUR_DEMO_VIDEO_FALLBACK_URL",
+              "type": "string"
+            },
+            {
+              "id": "c6",
+              "name": "DEMO_VIDEO_FALLBACK_LINK",
+              "value": "https://YOUR_DEMO_VIDEO_FALLBACK_URL",
+              "type": "string"
+            },
+            {
+              "id": "c7",
+              "name": "SHEET_ID",
+              "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
+              "type": "string"
+            },
+            {
+              "id": "c8",
+              "name": "AGENCY_NAME",
+              "value": "TCC Digital",
+              "type": "string"
+            },
+            {
+              "id": "c9",
+              "name": "AGENT_NAME",
+              "value": "Sara",
+              "type": "string"
+            },
+            {
+              "id": "c10",
+              "name": "AI_MODEL",
+              "value": "google/gemma-4-26b-a4b-it:free",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9f01a001-0001-4000-8000-000000000002",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const queries = [\n  \"HVAC company Dubai\",\n  \"AC repair Dubai\",\n  \"AC maintenance Dubai\",\n  \"air conditioning services Dubai\",\n  \"AC installation Dubai\",\n  \"duct cleaning Dubai\",\n  \"AC repair Satwa Dubai\",\n  \"AC repair Deira Dubai\"\n];\n\nconst items = [];\nfor (const q of queries) {\n  for (let page = 1; page <= 3; page++) {\n    items.push({\n      json: {\n        query: q,\n        page: page\n      }\n    });\n  }\n}\n\nreturn items;"
+      },
+      "id": "9f01a001-0001-4000-8000-000000000003",
+      "name": "Generate Queries & Pages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "9f01a001-0001-4000-8000-000000000004",
+      "name": "Loop Over Search Queries",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        688,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 1
+      },
+      "id": "9f01a001-0001-4000-8000-000000000005",
+      "name": "Wait 1s Between Maps Calls",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        928,
+        -128
+      ],
+      "webhookId": "REPLACE_WITH_WEBHOOK_ID"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://google.serper.dev/maps",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"q\": $json.query, \"page\": $json.page, \"gl\": \"ae\", \"hl\": \"en\", \"ll\": \"@25.2048,55.2708,12z\" } }}",
+        "options": {}
+      },
+      "id": "9f01a001-0001-4000-8000-000000000006",
+      "name": "Serper Maps API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1152,
+        -128
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Serper API Header Auth"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Errors"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}",
+            "workflow": "Whatsapp Automation – 01 Lead Scraper (Serper)",
+            "node": "Serper Maps API",
+            "error": "={{ $json.error?.message || $json.message || JSON.stringify($json) }}",
+            "data": "={{ JSON.stringify($json) }}"
+          },
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "node",
+              "displayName": "node",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error",
+              "displayName": "error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9f01a001-0001-4000-8000-000000000007",
+      "name": "Log Maps Error to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1392,
+        -256
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = [];\nfor (const item of $input.all()) {\n  const places = item.json.places || [];\n  for (const p of places) {\n    items.push({ json: p });\n  }\n}\nreturn items;"
+      },
+      "id": "9f01a001-0001-4000-8000-000000000008",
+      "name": "Collect Maps Places",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1392,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "let collected = [];\ntry {\n  const inputs = $input.all();\n  if (inputs && inputs.length > 0) {\n    for (const item of inputs) {\n      if (item.json) {\n        if (item.json.places && Array.isArray(item.json.places)) {\n          collected.push(...item.json.places.map(p => ({ json: p })));\n        } else if (item.json.title) {\n          collected.push(item);\n        }\n      }\n    }\n  }\n} catch(e) {}\n\nif (collected.length === 0) {\n  try {\n    collected = $('Collect Maps Places').all();\n  } catch(e) {}\n}\n\nconst rawPlaces = [];\nfor (const c of collected) {\n  if (c.json) rawPlaces.push(c.json);\n}\n\nconst seenCid = new Set();\nconst seenPhone = new Set();\nconst dedupedLeads = [];\n\nfor (const p of rawPlaces) {\n  const rating = Number(p.rating) || 0;\n  const ratingCount = Number(p.ratingCount) || 0;\n\n  // 1. keep rating > 0 AND rating < 4.0 AND ratingCount >= 1 (catches < 3.0 stars and low-rated Dubai HVACs)\n  if (rating <= 0 || rating >= 4.0 || ratingCount < 1) {\n    continue;\n  }\n\n  // 2. normalize phone to digits-only E.164: strip + spaces dashes brackets; \"00971\"→\"971\"; leading \"0\"→\"971\"\n  let rawPhone = String(p.phoneNumber || '').trim();\n  let cleanPhone = rawPhone.replace(/[^\\d]/g, '');\n  if (cleanPhone.startsWith('00971')) {\n    cleanPhone = '971' + cleanPhone.slice(5);\n  } else if (cleanPhone.startsWith('0')) {\n    cleanPhone = '971' + cleanPhone.slice(1);\n  } else if (cleanPhone.startsWith('5') && cleanPhone.length === 9) {\n    cleanPhone = '971' + cleanPhone;\n  }\n\n  // is_mobile = starts with \"9715\" (UAE mobiles). Landlines (9714…, 800…) can't use WhatsApp → status \"invalid\"\n  const isMobile = cleanPhone.startsWith('9715') && cleanPhone.length === 12;\n  const status = isMobile ? 'new' : 'invalid';\n\n  // dedupe by cid (or title+address) and by normalized phone\n  const cidKey = p.cid ? String(p.cid) : `${p.title || ''}_${p.address || ''}`;\n  const phoneKey = cleanPhone;\n\n  if (seenCid.has(cidKey)) continue;\n  if (phoneKey && seenPhone.has(phoneKey)) continue;\n\n  seenCid.add(cidKey);\n  if (phoneKey) seenPhone.add(phoneKey);\n\n  dedupedLeads.push({\n    json: {\n      lead_id: p.cid ? String(p.cid) : (p.placeId || cidKey),\n      company_name: p.title || '',\n      rating: rating,\n      review_count: ratingCount,\n      phone_raw: rawPhone ? \"'\" + rawPhone : '',\n      phone_wa: cleanPhone,\n      is_mobile: isMobile,\n      address: p.address || '',\n      website: p.website || '',\n      maps_url: p.cid ? `https://www.google.com/maps?cid=${p.cid}` : '',\n      decision_maker_name: '',\n      decision_maker_title: '',\n      decision_maker_linkedin: '',\n      dm_confidence: '',\n      status: status,\n      demo_phone: '',\n      conversation_id: '',\n      last_message_at: '',\n      video_sent: false,\n      conversation_summary: '',\n      interest_level: '',\n      contact_name: '',\n      handed_off_at: '',\n      notes: ''\n    }\n  });\n}\n\nreturn dedupedLeads;"
+      },
+      "id": "9f01a001-0001-4000-8000-000000000009",
+      "name": "Filter & Dedupe Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        928,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c_mobile",
+              "leftValue": "={{ $json.is_mobile }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9f01a001-0001-4000-8000-000000000010",
+      "name": "Split Mobile vs Invalid",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1168,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "9f01a001-0001-4000-8000-000000000011",
+      "name": "Loop Over Mobile Leads",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1424,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 1
+      },
+      "id": "9f01a001-0001-4000-8000-000000000012",
+      "name": "Wait 1s Between LinkedIn Calls",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1664,
+        0
+      ],
+      "webhookId": "REPLACE_WITH_WEBHOOK_ID"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://google.serper.dev/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"q\": 'site:linkedin.com/in \"' + $json.company_name + '\" Dubai (owner OR founder OR CEO OR \"managing director\" OR \"general manager\" OR \"operations manager\")', \"gl\": \"ae\", \"num\": 5 } }}",
+        "options": {}
+      },
+      "id": "9f01a001-0001-4000-8000-000000000013",
+      "name": "Serper LinkedIn Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1888,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Serper API Header Auth"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Errors"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}",
+            "workflow": "Whatsapp Automation – 01 Lead Scraper (Serper)",
+            "node": "Serper LinkedIn Search",
+            "error": "={{ $json.error?.message || $json.message || JSON.stringify($json) }}",
+            "data": "={{ JSON.stringify($json) }}"
+          },
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "node",
+              "displayName": "node",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error",
+              "displayName": "error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9f01a001-0001-4000-8000-000000000014",
+      "name": "Log LinkedIn Error to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2112,
+        -144
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const currentLead = $('Loop Over Mobile Leads').item.json;\nconst searchRes = $input.first() ? $input.first().json : {};\nconst organic = searchRes.organic || [];\n\nlet dmName = '';\nlet dmTitle = '';\nlet dmLinkedin = '';\nlet dmConfidence = '';\n\nconst compLower = (currentLead.company_name || '').toLowerCase().replace(/llc|fze|ac|hvac|repair|services/g, '').trim();\n\nfor (const org of organic) {\n  const title = org.title || '';\n  const snippet = org.snippet || '';\n  const link = org.link || '';\n\n  const parts = title.split(/\\s*[-–|]\\s*/);\n  if (parts.length >= 2) {\n    const candName = parts[0].replace(/\\(.*?\\)/g, '').trim();\n    const candTitle = parts[1].trim();\n\n    const roleRegex = /(owner|founder|ceo|managing director|general manager|operations manager)/i;\n    if (roleRegex.test(candTitle) || roleRegex.test(snippet)) {\n      dmName = candName;\n      dmTitle = candTitle;\n      dmLinkedin = link;\n\n      const titleAndSnippet = (title + ' ' + snippet).toLowerCase();\n      if (compLower.length > 3 && titleAndSnippet.includes(compLower)) {\n        dmConfidence = 'high';\n      } else {\n        dmConfidence = 'low';\n      }\n      break;\n    }\n  }\n}\n\nreturn [{\n  json: {\n    ...currentLead,\n    decision_maker_name: dmName,\n    decision_maker_title: dmTitle,\n    decision_maker_linkedin: dmLinkedin,\n    dm_confidence: dmConfidence\n  }\n}];"
+      },
+      "id": "9f01a001-0001-4000-8000-000000000015",
+      "name": "Parse Decision Maker",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2112,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "let enrichedMobile = [];\ntry {\n  const inputs = $input.all();\n  for (const item of inputs) {\n    if (item.json && (item.json.lead_id || item.json.company_name)) {\n      enrichedMobile.push(item.json);\n    }\n  }\n} catch(e) {}\n\nif (enrichedMobile.length === 0) {\n  try {\n    enrichedMobile = $('Parse Decision Maker').all().map(i => i.json);\n  } catch(e) {}\n}\n\nlet invalidLeads = [];\ntry {\n  invalidLeads = $('Split Mobile vs Invalid').all(1).map(i => i.json);\n} catch(e) {}\n\nconst allLeads = [...enrichedMobile, ...invalidLeads];\nreturn allLeads.map(l => ({ json: l }));"
+      },
+      "id": "9f01a001-0001-4000-8000-000000000016",
+      "name": "Combine All Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1712,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $json.lead_id }}",
+            "company_name": "={{ $json.company_name }}",
+            "rating": "={{ $json.rating }}",
+            "review_count": "={{ $json.review_count }}",
+            "phone_raw": "={{ $json.phone_raw }}",
+            "phone_wa": "={{ $json.phone_wa }}",
+            "is_mobile": "={{ $json.is_mobile }}",
+            "address": "={{ $json.address }}",
+            "website": "={{ $json.website }}",
+            "maps_url": "={{ $json.maps_url }}",
+            "decision_maker_name": "={{ $json.decision_maker_name }}",
+            "decision_maker_title": "={{ $json.decision_maker_title }}",
+            "decision_maker_linkedin": "={{ $json.decision_maker_linkedin }}",
+            "dm_confidence": "={{ $json.dm_confidence }}",
+            "status": "={{ $json.status }}",
+            "demo_phone": "={{ $json.demo_phone }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "last_message_at": "={{ $json.last_message_at }}",
+            "video_sent": "={{ $json.video_sent }}",
+            "conversation_summary": "={{ $json.conversation_summary }}",
+            "interest_level": "={{ $json.interest_level }}",
+            "contact_name": "={{ $json.contact_name }}",
+            "handed_off_at": "={{ $json.handed_off_at }}",
+            "notes": "={{ $json.notes }}"
+          },
+          "schema": [
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "company_name",
+              "displayName": "company_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "rating",
+              "displayName": "rating",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "review_count",
+              "displayName": "review_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone_raw",
+              "displayName": "phone_raw",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone_wa",
+              "displayName": "phone_wa",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "is_mobile",
+              "displayName": "is_mobile",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "address",
+              "displayName": "address",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "website",
+              "displayName": "website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "maps_url",
+              "displayName": "maps_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_maker_name",
+              "displayName": "decision_maker_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_maker_title",
+              "displayName": "decision_maker_title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_maker_linkedin",
+              "displayName": "decision_maker_linkedin",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "dm_confidence",
+              "displayName": "dm_confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "demo_phone",
+              "displayName": "demo_phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_message_at",
+              "displayName": "last_message_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "video_sent",
+              "displayName": "video_sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "conversation_summary",
+              "displayName": "conversation_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "interest_level",
+              "displayName": "interest_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "contact_name",
+              "displayName": "contact_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "handed_off_at",
+              "displayName": "handed_off_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "matchingColumns": [
+            "lead_id"
+          ]
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "id": "9f01a001-0001-4000-8000-000000000017",
+      "name": "Save Leads to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1952,
+        304
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Config').first().json.SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Errors"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}",
+            "workflow": "Whatsapp Automation – 01 Lead Scraper (Serper)",
+            "node": "Save Leads to Google Sheets",
+            "error": "={{ $json.error?.message || $json.message || JSON.stringify($json) }}",
+            "data": "={{ JSON.stringify($json) }}"
+          },
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "node",
+              "displayName": "node",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error",
+              "displayName": "error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9f01a001-0001-4000-8000-000000000018",
+      "name": "Log Sheets Error to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2192,
+        464
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const allLeads = $('Combine All Leads').all().map(i => i.json);\nconst under3Count = allLeads.length;\nconst whatsappAble = allLeads.filter(l => l.is_mobile === true).length;\nconst dmHigh = allLeads.filter(l => l.dm_confidence === 'high').length;\nconst dmLow = allLeads.filter(l => l.dm_confidence === 'low').length;\n\nreturn [{\n  json: {\n    summary: {\n      total_under_3_stars_found: under3Count,\n      whatsapp_able_count: whatsappAble,\n      decision_makers_high_confidence: dmHigh,\n      decision_makers_low_confidence: dmLow,\n      total_invalid_landlines: under3Count - whatsappAble\n    },\n    sample_leads: allLeads.slice(0, 5)\n  }\n}];"
+      },
+      "id": "9f01a001-0001-4000-8000-000000000019",
+      "name": "Generate Summary Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2224,
+        304
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking 'Test workflow'": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Generate Queries & Pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Queries & Pages": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Search Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Search Queries": {
+      "main": [
+        [
+          {
+            "node": "Filter & Dedupe Leads",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 1s Between Maps Calls",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 1s Between Maps Calls": {
+      "main": [
+        [
+          {
+            "node": "Serper Maps API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Serper Maps API": {
+      "main": [
+        [
+          {
+            "node": "Collect Maps Places",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Maps Error to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Maps Error to Sheet": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Search Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Maps Places": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Search Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter & Dedupe Leads": {
+      "main": [
+        [
+          {
+            "node": "Split Mobile vs Invalid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Mobile vs Invalid": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Mobile Leads",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Loop Over Mobile Leads": {
+      "main": [
+        [
+          {
+            "node": "Combine All Leads",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 1s Between LinkedIn Calls",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 1s Between LinkedIn Calls": {
+      "main": [
+        [
+          {
+            "node": "Serper LinkedIn Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Serper LinkedIn Search": {
+      "main": [
+        [
+          {
+            "node": "Parse Decision Maker",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log LinkedIn Error to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log LinkedIn Error to Sheet": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Mobile Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Decision Maker": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Mobile Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine All Leads": {
+      "main": [
+        [
+          {
+            "node": "Save Leads to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Leads to Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Generate Summary Output",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Sheets Error to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "REPLACE_WITH_VERSION_ID",
+  "meta": {
+    "instanceId": "REPLACE_WITH_N8N_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "wf01LeadScraper",
+  "tags": []
+}

@@ -1,0 +1,445 @@
+{
+  "name": "Phase 1 - Sales Nav to GHL Sync",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Phase 1 — Sales Nav Lists → GHL Sync (Production, v2)\n\nBefore running:\n1. Add a column to linkedin_accounts if missing: ALTER TABLE linkedin_accounts ADD COLUMN sales_nav_url text;  — populate it per account with that seat's saved Sales Navigator search/list URL.\n2. Create a new table for de-duplication:\n   CREATE TABLE synced_prospects (\n     linkedin_account_id text NOT NULL,\n     profile_url text NOT NULL,\n     synced_at timestamptz DEFAULT now(),\n     UNIQUE (linkedin_account_id, profile_url)\n   );\n3. Run 'Unipile Search' by itself first (right-click → Execute Node) for ONE account and inspect the raw JSON response — the field names in 'Flatten Leads With Account Info' (public_profile_url, current_positions[0].role/company, location) are best-guesses based on Unipile's general profile schema, not a confirmed response shape for this specific search endpoint. Adjust the Code node to match what you actually see back.\n4. Only accounts with intake_mode = 'automated' are included — this is the higher-risk automated-scraping path, so keep it opt-in per account.\n5. This does NOT insert into the leads table yet — it only gets prospects into GHL, tagged, for the BD team to review and start (Phase 2/3 still apply).",
+        "height": 636,
+        "width": 560
+      },
+      "id": "33abb392-24e4-4c07-958c-ee8581b3ea36",
+      "name": "Setup Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -720,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 2 * * *"
+            }
+          ]
+        }
+      },
+      "id": "4dc692ab-ca3c-4a11-8a90-0cf13e49ffa5",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        272,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT *\nFROM linkedin_accounts\nWHERE status = 'active'\n  AND sales_nav_url IS NOT NULL;",
+        "options": {}
+      },
+      "id": "83741458-5fff-4da3-88d5-1fd76a123dd2",
+      "name": "Get Active Accounts",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        496,
+        736
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "b8b4b8f4-bcc5-488c-a32e-6b0a5226ef83",
+      "name": "Loop Accounts",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        720,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.unipile_base_url }}/linkedin/search?account_id={{ $json.unipile_account_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-KEY",
+              "value": "REPLACE_WITH_API_KEY"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "=={\n  \"url\": \"={{ $json.sales_nav_url }}\",\n  \"limit\": 2\n}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "84780a34-18dc-44ca-8885-3faa962fda97",
+      "name": "Unipile Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        944,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const account = $('Loop Accounts').item.json;\nconst raw = $json || {};\nconst prospects = raw.items || (Array.isArray(raw) ? raw : []) || [];\n\nreturn prospects.map(function(p) {\n  // 1. Get Profile URL\n  const profileUrl = p.public_profile_url || p.profile_url || (p.public_identifier ? ('https://www.linkedin.com/in/' + p.public_identifier) : '');\n  \n  // 2. Safely Extract Full Name\n  const fullName = p.name || p.full_name || (((p.first_name || '') + ' ' + (p.last_name || '')).trim());\n  \n  // 3. Smart Split First/Last Name if missing (For Standard Accounts)\n  let firstName = p.first_name || '';\n  let lastName = p.last_name || '';\n  \n  if (!firstName && fullName) {\n      const nameParts = fullName.trim().split(' ');\n      firstName = nameParts[0] || '';\n      lastName = nameParts.slice(1).join(' ') || '';\n  }\n\n  // 4. Extract Job & Company (with Headline Fallback for Standard Searches)\n  let title = (p.current_positions && p.current_positions.length > 0) ? (p.current_positions[0].role || '') : '';\n  let company = (p.current_positions && p.current_positions.length > 0) ? (p.current_positions[0].company || '') : '';\n  \n  // If no job title array exists, drop the LinkedIn headline into the GHL Title field\n  if (!title && p.headline) {\n      title = p.headline; \n  }\n\n  return { json: {\n    profile_url: profileUrl,\n    first_name: firstName,\n    last_name: lastName,\n    full_name: fullName,\n    headline: p.headline || '',\n    title: title,\n    company: company,\n    location: p.location || '',\n    ghl_location_id: account.ghl_location_id,\n    client_id: account.client_id,\n    linkedin_account_id: account.id,\n    outreach_mode: account.outreach_mode,\n  } };\n}).filter(function(item) { return item.json.profile_url; });"
+      },
+      "id": "cac574b9-7698-482b-94ff-ad9b1894d173",
+      "name": "Flatten Leads With Account Info",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO synced_prospects (linkedin_account_id, profile_url)\nVALUES ($1, $2)\nON CONFLICT (linkedin_account_id, profile_url) DO NOTHING\nRETURNING profile_url;",
+        "options": {
+          "queryReplacement": "={{ $json.linkedin_account_id }}, {{$json.profile_url }}"
+        }
+      },
+      "id": "8aca6043-2825-4787-acfe-8a312863b2cf",
+      "name": "Claim New Prospect",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1424,
+        480
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/contacts/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer REPLACE_WITH_API_TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({\n  locationId: $json.ghl_location_id,\n  firstName: $json.first_name,\n  lastName: $json.last_name,\n  name: $json.full_name,\n  companyName: $json.company,\n  city: $json.location,\n  website: $json.profile_url,\n  tags: ['New_Sales_Nav_Lead']\n}) }}",
+        "options": {}
+      },
+      "id": "ba5f183f-851c-4dd0-8114-bcca5faae22c",
+      "name": "Upsert GHL Contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2656,
+        624
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "eeace32e-127c-460f-b50a-24a98fb600da",
+      "name": "No More Accounts",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        720,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "fieldsToMatchString": "profile_url",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1712,
+        608
+      ],
+      "id": "17578397-78a9-4a6c-84c4-f31d869e8d45",
+      "name": "Merge",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "f3cf1cf8-af16-43be-95ab-eb95505605ef",
+              "leftValue": "=={{ $json.outreach_mode }}",
+              "rightValue": "automated",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1888,
+        480
+      ],
+      "id": "9a99ec22-d76f-43a3-814a-8eecfca1548c",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO leads (client_id, linkedin_account_id, profile_url, full_name, source, status)\nVALUES ($1, $2, $3, $4, 'sales_nav_scrape', 'ready_for_ai')\nON CONFLICT (linkedin_account_id, profile_url) DO NOTHING;\n",
+        "options": {
+          "queryReplacement": "=={{ [$json.client_id, $json.linkedin_account_id, $json.profile_url, $json.full_name] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        2272,
+        304
+      ],
+      "id": "a7e889c1-3bda-4de4-9738-8ab1f887e961",
+      "name": "Insert Lead (Automated)",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO leads (client_id, linkedin_account_id, profile_url, full_name, source, status)\nVALUES ($1, $2, $3, $4, 'sales_nav_scrape', 'ready_for_ai')\nON CONFLICT (linkedin_account_id, profile_url) DO NOTHING;",
+        "options": {
+          "queryReplacement": "=={{ [$json.client_id, $json.linkedin_account_id, $json.profile_url, $json.full_name] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        2224,
+        496
+      ],
+      "id": "3b220589-5d8b-4d79-8fcd-6171f1802aa8",
+      "name": "Insert Lead (Manual)",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Supabase Postgres"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Active Accounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Active Accounts": {
+      "main": [
+        [
+          {
+            "node": "Loop Accounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Accounts": {
+      "main": [
+        [
+          {
+            "node": "No More Accounts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unipile Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unipile Search": {
+      "main": [
+        [
+          {
+            "node": "Flatten Leads With Account Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flatten Leads With Account Info": {
+      "main": [
+        [
+          {
+            "node": "Claim New Prospect",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim New Prospect": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Upsert GHL Contact": {
+      "main": [
+        [
+          {
+            "node": "Loop Accounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Insert Lead (Automated)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Insert Lead (Manual)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Lead (Automated)": {
+      "main": [
+        [
+          {
+            "node": "Upsert GHL Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Lead (Manual)": {
+      "main": [
+        [
+          {
+            "node": "Upsert GHL Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "REPLACE_WITH_VERSION_ID",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "REPLACE_WITH_N8N_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "REPLACE_WITH_WORKFLOW_ID",
+  "tags": []
+}

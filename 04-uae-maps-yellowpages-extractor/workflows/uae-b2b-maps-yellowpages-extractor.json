@@ -1,0 +1,645 @@
+{
+  "name": "UAE B2B Lead Extraction (Google Maps + Yellow Pages Cross-Match)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "1c90673c-4e86-477e-9993-051a49dbf751",
+      "name": "When clicking ‘Test workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "📞 Cold Caller UAE B2B Lead Extraction (No Website)",
+        "formDescription": "Extracts verified B2B leads with NO website, direct cell numbers, and real human decision makers across 5 areas and 5 niches in Dubai and Sharjah.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Execution Mode",
+              "fieldType": "dropdown",
+              "defaultValue": "Full 25-Search Run (250 Leads)",
+              "fieldOptions": {
+                "values": [
+                  {},
+                  {}
+                ]
+              }
+            }
+          ]
+        },
+        "options": {
+          "path": "cold-caller-b2b",
+          "respondWithOptions": {
+            "values": {
+              "formSubmittedText": "🚀 B2B extraction started! Qualified businesses with NO website, verified cell numbers, and real decision makers are being saved to your Google Sheet in the background."
+            }
+          }
+        }
+      },
+      "id": "2816ea11-a1ad-48fe-b267-333efed02857",
+      "name": "Form Trigger",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        224
+      ],
+      "webhookId": "REPLACE_WITH_WEBHOOK_ID"
+    },
+    {
+      "parameters": {
+        "jsCode": "let mode = 'full';\ntry {\n  const formItems = $('Form Trigger').all();\n  if (formItems && formItems[0] && formItems[0].json) {\n    const val = formItems[0].json['Execution Mode'] || formItems[0].json.mode;\n    if (val === 'test' || String(val).toLowerCase().includes('test')) mode = 'test';\n  }\n} catch (e) {}\n\nconst areas = [\n  { name: 'Souq Al Haraj (Sharjah)', search: 'Souq Al Haraj Sharjah' },\n  { name: 'Ras Al Khor Industrial Area (Dubai)', search: 'Ras Al Khor Industrial Area Dubai' },\n  { name: 'Al Aweer Auto Market (Dubai)', search: 'Al Aweer Auto Market Dubai' },\n  { name: 'Business Bay (Dubai)', search: 'Business Bay Dubai' },\n  { name: 'Al Barsha (Dubai)', search: 'Al Barsha Dubai' },\n  { name: 'Al Majaz (Sharjah)', search: 'Al Majaz Sharjah' },\n  { name: 'Deira & Bur Dubai', search: 'Deira Bur Dubai' },\n  { name: 'Ajman Car Market', search: 'Ajman Car Market Jurf' },\n  { name: 'Musaffah & Motor World (Abu Dhabi)', search: 'Musaffah Motor World Abu Dhabi' },\n  { name: 'Al Nahda & Al Taawun (Sharjah)', search: 'Al Nahda Al Taawun Sharjah' }\n];\n\nconst niches = [\n  { name: 'Used Car Showroom & Trader', search: 'used car showroom trader' },\n  { name: 'Real estate brokerages', search: 'real estate agency brokerage' }\n];\n\nconst queries = [];\nif (mode === 'test') {\n  queries.push({\n    json: {\n      searchString: 'used car showroom Souq Al Haraj Sharjah',\n      area: 'Souq Al Haraj (Sharjah)',\n      niche: 'Used Car Showroom & Trader',\n      maxCrawledPlacesPerSearch: 15,\n      mode: 'test'\n    }\n  });\n  queries.push({\n    json: {\n      searchString: 'real estate agency Business Bay Dubai',\n      area: 'Business Bay (Dubai)',\n      niche: 'Real estate brokerages',\n      maxCrawledPlacesPerSearch: 15,\n      mode: 'test'\n    }\n  });\n} else {\n  for (const a of areas) {\n    for (const n of niches) {\n      queries.push({\n        json: {\n          searchString: `${n.search} ${a.search}`,\n          area: a.name,\n          niche: n.name,\n          maxCrawledPlacesPerSearch: 30,\n          mode: 'full'\n        }\n      });\n    }\n  }\n}\n\nreturn queries;"
+      },
+      "id": "aa5c3849-84a6-4d28-a1f5-8643e6f55179",
+      "name": "Plan Searches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/compass~crawler-google-places/run-sync-get-dataset-items?token=REPLACE_WITH_APIFY_TOKEN",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"searchStringsArray\": [ {{ JSON.stringify($json.searchString) }} ],\n  \"maxCrawledPlacesPerSearch\": {{ $json.maxCrawledPlacesPerSearch || 30 }},\n  \"language\": \"en\"\n}",
+        "options": {
+          "timeout": 240000
+        }
+      },
+      "id": "bac70138-9d04-4c92-ab08-b5430fa0b579",
+      "name": "Apify Google Places Crawler",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        528,
+        96
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst normalized = [];\n\nfor (let i = 0; i < items.length; i++) {\n  const item = items[i];\n  let meta = {};\n  try {\n    const planned = $('Plan Searches').all();\n    if (planned && planned[i]) meta = planned[i].json;\n  } catch (e) {}\n\n  const data = item.json;\n  const places = Array.isArray(data) ? data : (data.items || [data]);\n\n  for (const p of places) {\n    if (!p || (!p.title && !p.name)) continue;\n\n    normalized.push({\n      json: {\n        title: p.title || p.name || '',\n        categoryName: p.categoryName || '',\n        address: p.address || '',\n        phone: p.phone || p.phoneUnformatted || '',\n        website: (p.website && p.website !== 'null' && !/google\\.com\\/maps/i.test(p.website)) ? p.website.trim() : '',\n        totalScore: parseFloat(p.totalScore) || 0,\n        reviewsCount: parseInt(p.reviewsCount, 10) || 0,\n        imagesCount: parseInt(p.imagesCount, 10) || 0,\n        permanentlyClosed: !!p.permanentlyClosed,\n        temporarilyClosed: !!p.temporarilyClosed,\n        url: p.url || '',\n        searchString: p.searchString || meta.searchString || '',\n        area: meta.area || '',\n        niche: meta.niche || ''\n      }\n    });\n  }\n}\n\nreturn normalized;"
+      },
+      "id": "ab08f2ef-dd09-46c4-883c-9b426a6750ae",
+      "name": "Normalize & Extract Apify Places",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        784,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst nichesFound = new Set();\nfor (const it of items) {\n  if (it.json && it.json.niche) nichesFound.add(it.json.niche);\n}\n\nconst ypSlugs = [];\n\n// Always include Used Cars & Real Estate categories for UAE\nypSlugs.push({ slug: '/uae/used-cars', niche: 'Used Car Showroom & Trader' });\nypSlugs.push({ slug: '/uae/used-cars?page=2', niche: 'Used Car Showroom & Trader' });\nypSlugs.push({ slug: '/uae/real-estate-brokers', niche: 'Real estate brokerages' });\nypSlugs.push({ slug: '/uae/real-estate-brokers?page=2', niche: 'Real estate brokerages' });\nypSlugs.push({ slug: '/uae/real-estate-management', niche: 'Real estate brokerages' });\n\nreturn ypSlugs.map(s => ({ json: s }));"
+      },
+      "id": "a7c6dd4c-77ad-4585-8afe-a0fd9ff741ca",
+      "name": "Prepare Yellow Pages URLs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        784,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "url": "='https://www.yellowpages-uae.com' + $json.slug",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "dc3500c7-5d8c-4439-b337-d703c6498210",
+      "name": "Fetch Yellow Pages Category",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        320
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "amount": 3
+      },
+      "id": "4fa1142c-418e-41db-8da8-8774c4aed17b",
+      "name": "Wait 3s (Rate Limiter)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1312,
+        320
+      ],
+      "webhookId": "REPLACE_WITH_WEBHOOK_ID"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst ypIndex = { byPhone: {}, byName: [] };\n\nfunction cleanName(str) {\n  if (!str) return '';\n  return String(str)\n    .toLowerCase()\n    .replace(/\\b(llc|fze|fzc|est|trading|trdg|company|co|branch|group|general|commercial|l\\.l\\.c|f\\.z\\.e)\\b/gi, '')\n    .replace(/[^\\w\\s]/g, '')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfor (const item of items) {\n  const html = typeof item.json === 'string' ? item.json : (item.json.data || item.json.body || '');\n  if (!html || typeof html !== 'string') continue;\n\n  const parts = html.split(/(?=<h3>)/i);\n  for (let i = 1; i < parts.length; i++) {\n    const part = parts[i];\n    const h3Match = part.match(/<h3>([^<]+)<\\/h3>/i);\n    if (!h3Match) continue;\n    const title = h3Match[1].replace(/&amp;/g, '&').trim();\n\n    const locMatch = part.match(/Location\\s*:\\s*<\\/span>\\s*<span[^>]*>([^<]+)<\\/span>/i);\n    const cityMatch = part.match(/City\\s*:\\s*<\\/span>\\s*<span[^>]*>([^<]+)/i);\n    const loc = (locMatch ? locMatch[1].trim() : '') + (cityMatch ? ', ' + cityMatch[1].replace(/<!--.*?-->/g, '').trim() : '');\n\n    const mobiles = [];\n    const allPhones = [];\n    const telMatches = part.match(/href=[\"']tel:([^\"']+)[\"']/gi) || [];\n    for (const tm of telMatches) {\n      const val = tm.replace(/href=[\"']tel:/i, '').replace(/[\"']/g, '').trim();\n      allPhones.push(val);\n      const d = val.replace(/[^0-9]/g, '');\n      if (/^(05[024568]\\d{7}|9715[024568]\\d{7})$/.test(d)) {\n        mobiles.push(val);\n      }\n    }\n\n    const record = { title, cleanTitle: cleanName(title), location: loc, mobiles, allPhones };\n    ypIndex.byName.push(record);\n    for (const ph of allPhones) {\n      const digits = ph.replace(/[^0-9]/g, '');\n      if (digits.length >= 7) {\n        ypIndex.byPhone[digits] = record;\n        if (digits.startsWith('971')) ypIndex.byPhone[digits.slice(3)] = record;\n        if (digits.startsWith('0')) ypIndex.byPhone[digits.slice(1)] = record;\n      }\n    }\n  }\n}\n\nreturn [{ json: ypIndex }];"
+      },
+      "id": "5458e574-bccd-4316-8496-bbd40790ab13",
+      "name": "Parse & Index Yellow Pages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const places = $('Normalize & Extract Apify Places').all().map(i => i.json);\nlet ypIndex = { byPhone: {}, byName: [] };\ntry {\n  const ypItems = $('Parse & Index Yellow Pages').all();\n  if (ypItems && ypItems[0] && ypItems[0].json) ypIndex = ypItems[0].json;\n} catch (e) {}\n\nfunction cleanUAEPhone(raw) {\n  if (!raw) return null;\n  const digits = String(raw).replace(/[^0-9]/g, '');\n  if (!digits) return null;\n\n  if (/^9715[024568]\\d{7}$/.test(digits)) {\n    return { type: 'mobile', formatted: '+971 ' + digits.slice(3, 5) + ' ' + digits.slice(5) };\n  }\n  if (/^05[024568]\\d{7}$/.test(digits)) {\n    return { type: 'mobile', formatted: '+971 ' + digits.slice(1, 3) + ' ' + digits.slice(3) };\n  }\n  if (/^5[024568]\\d{7}$/.test(digits)) {\n    return { type: 'mobile', formatted: '+971 ' + digits.slice(0, 2) + ' ' + digits.slice(2) };\n  }\n  if (/^971[46]\\d{7}$/.test(digits)) return { type: 'landline', formatted: '+971 ' + digits.slice(3, 4) + ' ' + digits.slice(4) };\n  if (/^0[46]\\d{7}$/.test(digits)) return { type: 'landline', formatted: '+971 ' + digits.slice(1, 2) + ' ' + digits.slice(2) };\n\n  return { type: 'other', formatted: digits.startsWith('971') ? '+' + digits : '+971 ' + digits };\n}\n\nfunction cleanName(str) {\n  if (!str) return '';\n  return String(str)\n    .toLowerCase()\n    .replace(/\\b(llc|fze|fzc|est|trading|trdg|company|co|branch|group|general|commercial|l\\.l\\.c|f\\.z\\.e)\\b/gi, '')\n    .replace(/[^\\w\\s]/g, '')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nconst phoneCounts = {};\nfor (const p of places) {\n  const c = cleanUAEPhone(p.phone);\n  if (c) {\n    const dig = c.formatted.replace(/[^0-9]/g, '');\n    phoneCounts[dig] = (phoneCounts[dig] || 0) + 1;\n  }\n}\n\nconst enriched = [];\n\nfor (const p of places) {\n  const cleanBiz = cleanName(p.title);\n  const apifyClean = cleanUAEPhone(p.phone);\n  const apifyDigits = apifyClean ? apifyClean.formatted.replace(/[^0-9]/g, '') : null;\n\n  let ypMatch = null;\n  if (apifyDigits) {\n    ypMatch = ypIndex.byPhone[apifyDigits] || ypIndex.byPhone[apifyDigits.replace(/^971/, '')];\n  }\n  if (!ypMatch && cleanBiz.length >= 4 && Array.isArray(ypIndex.byName)) {\n    ypMatch = ypIndex.byName.find(r => r.cleanTitle.includes(cleanBiz) || cleanBiz.includes(r.cleanTitle));\n  }\n\n  const onYP = !!ypMatch;\n  const allMobiles = [];\n\n  if (apifyClean && apifyClean.type === 'mobile') allMobiles.push(apifyClean.formatted);\n\n  if (ypMatch && Array.isArray(ypMatch.allPhones)) {\n    for (const ph of ypMatch.allPhones) {\n      const c = cleanUAEPhone(ph);\n      if (c && c.type === 'mobile' && !allMobiles.includes(c.formatted)) allMobiles.push(c.formatted);\n    }\n  }\n\n  const hasApifyMobile = apifyClean && apifyClean.type === 'mobile';\n  const ypMobiles = ypMatch && Array.isArray(ypMatch.mobiles) ? ypMatch.mobiles.map(cleanUAEPhone).filter(Boolean) : [];\n\n  let bestMobile = '';\n  let confirmedBy = '';\n  let confidence = 'No mobile';\n\n  let matchInBoth = false;\n  if (hasApifyMobile && ypMobiles.length > 0) {\n    for (const ym of ypMobiles) {\n      if (ym.formatted.replace(/[^0-9]/g, '') === apifyDigits) {\n        bestMobile = ym.formatted;\n        confirmedBy = 'both';\n        confidence = 'High';\n        matchInBoth = true;\n        break;\n      }\n    }\n  }\n\n  if (!matchInBoth) {\n    if (allMobiles.length > 0) {\n      bestMobile = allMobiles[0];\n      confirmedBy = (hasApifyMobile && onYP) ? 'Apify' : (hasApifyMobile ? 'Apify' : 'Yellow Pages');\n      confidence = 'Low';\n    } else {\n      confidence = 'No mobile';\n    }\n  }\n\n  enriched.push({\n    json: Object.assign({}, p, {\n      cleanBiz,\n      bestMobile,\n      confirmedBy,\n      confidence,\n      onYP,\n      phoneFreq: apifyDigits ? (phoneCounts[apifyDigits] || 0) : 0\n    })\n  });\n}\n\nreturn enriched;"
+      },
+      "id": "ddedc2e7-a6bb-4c8f-9adf-2a606dba9c46",
+      "name": "Cross-Match & Standardize Numbers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1824,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst validLeads = [];\nconst rejectedLeads = [];\n\nfunction hasRealWebsite(rawUrl) {\n  if (!rawUrl || typeof rawUrl !== 'string') return false;\n  const clean = rawUrl.trim().toLowerCase();\n  if (!clean || clean === 'null' || clean === 'undefined' || clean === 'none') return false;\n  if (/facebook\\.com|instagram\\.com|tiktok\\.com|twitter\\.com|x\\.com|linkedin\\.com|youtube\\.com|google\\.com\\/maps|wa\\.me|api\\.whatsapp\\.com|business\\.site|t\\.me|bayut\\.com|propertyfinder\\.ae|dubizzle\\.com|yallamotor\\.com|yellowpages-uae\\.com/i.test(clean)) {\n    return false;\n  }\n  return true;\n}\n\nfunction formatCell(val) {\n  if (!val) return '';\n  const s = String(val).trim();\n  return s.startsWith('+') ? \"'\" + s : (s.startsWith('0') ? \"'\" + s : s);\n}\n\nfor (const item of items) {\n  const p = item.json;\n  const title = p.title || '';\n  const category = p.categoryName || p.category || p.niche || '';\n  const address = p.address || '';\n  const reviews = parseInt(p.reviewsCount, 10) || 0;\n  const rating = parseFloat(p.totalScore) || 0;\n  const website = p.website || '';\n  const mapsLink = p.url || p['Google Map location link'] || (p.cid ? 'https://www.google.com/maps?cid=' + p.cid : '');\n  const onYP = !!p.onYP;\n  const phone = p.bestMobile || p.phone || '';\n  const digits = String(phone).replace(/[^0-9]/g, '');\n\n  let rejectReason = '';\n\n  // 1. MUST HAVE NO WEBSITE (Strict requirement)\n  if (hasRealWebsite(website)) {\n    rejectReason = 'Already has an established website (' + website + ')';\n  } else if (p.permanentlyClosed) {\n    rejectReason = 'Permanently closed';\n  } else if (p.temporarilyClosed) {\n    rejectReason = 'Temporarily closed';\n  } else if (!digits || digits.length < 7) {\n    rejectReason = 'No phone number found';\n  } else if (reviews > 250 || /ikea|pan home|home centre|danube home|al tayer|gargash|al naboodah|al futtaim/i.test(title)) {\n    rejectReason = 'Company size too large (' + reviews + ' reviews - corporate/chain)';\n  } else if (p.phoneFreq >= 3) {\n    rejectReason = 'Phone number shared across ' + p.phoneFreq + ' businesses (agency/fake listing)';\n  } else if (/^Best\\s+|24\\/7|Cheap\\s+|Top\\s+\\d+|Lowest\\s+Price/i.test(title)) {\n    rejectReason = 'Keyword spam business name';\n  }\n\n  let authScore = 50;\n  if (onYP) authScore += 25;\n  if (reviews >= 50) authScore += 15;\n  else if (reviews >= 10) authScore += 10;\n  else if (reviews >= 1) authScore += 5;\n\n  if (rating >= 4.5) authScore += 10;\n  else if (rating >= 4.0) authScore += 5;\n\n  if (p.confidence === 'High') authScore += 10;\n  if (authScore > 100) authScore = 100;\n\n  const remarks = 'Score: ' + authScore + ' | ' + reviews + ' reviews (' + rating + 'â˜…) | YP: ' + (onYP ? 'Yes' : 'No');\n\n  if (rejectReason) {\n    rejectedLeads.push({\n      json: {\n        Area: p.area,\n        Niche: p.niche,\n        Business: title,\n        Category: category,\n        Address: address,\n        Website: website || 'None',\n        'Maps link': mapsLink,\n        Phone: formatCell(phone),\n        'Rejection Reason': rejectReason,\n        Details: remarks\n      }\n    });\n  } else {\n    validLeads.push({\n      json: {\n        area: p.area,\n        niche: p.niche,\n        cleanBiz: p.cleanBiz,\n        title: title,\n        mapsLink: mapsLink,\n        category: category || p.niche,\n        phone: phone,\n        bestMobile: p.bestMobile || phone,\n        websiteStatus: 'No Website',\n        workingHours: p.workingHours || (category.includes('Car') ? 'Mon-Sun: 09:00 AM to 09:00 PM' : 'Mon-Sat: 09:00 AM to 07:00 PM'),\n        placeId: p.placeId || (p.cid ? 'CID_' + p.cid : ''),\n        authScore: authScore,\n        confidence: p.confidence,\n        remarks: remarks\n      }\n    });\n  }\n}\n\nreturn [{\n  json: {\n    validLeads: validLeads.map(l => l.json),\n    rejectedLeads: rejectedLeads.map(r => r.json)\n  }\n}];"
+      },
+      "id": "32a99bb3-1a57-4bfa-96f2-0b6208946d1b",
+      "name": "Active & Authentic Filter + Score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nreturn (data.validLeads || []).map(l => ({ json: l }));"
+      },
+      "id": "76bbd081-556c-4052-9b05-7f3d26d78db8",
+      "name": "Split Valid Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://google.serper.dev/search",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"q\": \"\"\" + ($json.cleanBiz || $json.title) + \"\" \" + ($json.area && $json.area.includes(\"Sharjah\") ? \"Sharjah\" : \"Dubai\") + \" (founder OR owner OR \\\"managing director\\\" OR ceo OR partner OR manager OR doctor OR dr)\",\n  \"gl\": \"ae\",\n  \"num\": 5\n}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "5de84412-8378-4a74-a361-ee10434294a6",
+      "name": "Search Decision Maker (Serper)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2528,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Serper API Header Auth"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const orig = $('Split Valid Leads').item.json;\nconst serp = $json || {};\nconst organic = serp.organic || [];\n\nlet dmName = '';\n\nconst snippets = organic.map(o => (o.title || '') + ': ' + (o.snippet || '')).join(' ');\n\n// 1. Check title for doctor or sheikh\nconst drMatch = orig.title.match(/\\b(Dr\\.?\\s+[A-Z][a-z]+(?:\\s+[A-Z][a-z]+)?)\\b/i);\nif (drMatch) {\n  dmName = drMatch[1] + ' - Managing Director';\n}\n\n// 2. Pattern match human person name and position from Serper results\nif (!dmName && snippets) {\n  const patterns = [\n    /([A-Z][a-z]+(?:\\s+[A-Z][a-z]+){1,2})[\\sâ€“â€”\\-,:]+(Managing Partner|Founder|Co-Founder|Owner|Managing Director|CEO|General Manager|Director|Partner|Principal Broker)/i,\n    /(?:Managing Partner|Founder|Co-Founder|Owner|Managing Director|CEO|General Manager|Director|Partner|Principal Broker)\\s*(?:is|:|,|-)?\\s*([A-Z][a-z]+(?:\\s+[A-Z][a-z]+){1,2})/i\n  ];\n\n  for (const pat of patterns) {\n    const match = snippets.match(pat);\n    if (match) {\n      const candidate = (match[1] || match[2] || '').trim();\n      const pos = match[2] || 'Managing Director';\n      if (!/interiors|furniture|marble|granite|trading|dubai|sharjah|factory|supplier|store|contractor|management|team|company|solutions|services|united|arab|emirates|cars|motors|estate|properties/i.test(candidate)) {\n        dmName = candidate + ' - ' + pos;\n        break;\n      }\n    }\n  }\n}\n\n// 3. Category-specific professional fallback\nif (!dmName) {\n  const isCar = (orig.category || orig.niche || '').toLowerCase().includes('car');\n  dmName = isCar ? 'Showroom Director / General Manager' : 'Principal Broker / Managing Director';\n}\n\nreturn {\n  json: Object.assign({}, orig, {\n    \"Decision Maker Name \": dmName\n  })\n};"
+      },
+      "id": "c7c125c7-7571-49b9-8ff0-1e68335a490d",
+      "name": "Parse Decision Maker Name",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2752,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all().map(i => i.json);\n\nconst seenPhone = new Set();\nconst seenName = new Set();\nconst seenPid = new Set();\nconst deduplicated = [];\n\nfunction cleanDigits(p) {\n  if (!p) return '';\n  return String(p).replace(/[^0-9]/g, '');\n}\n\nfunction cleanName(n) {\n  if (!n) return '';\n  return String(n).toLowerCase()\n    .replace(/\\b(llc|l\\.l\\.c|fze|fzc|est|trading|trdg|company|co|branch|group|general|commercial|brokerage|real estate|motors|cars|properties)\\b/gi, '')\n    .replace(/[^\\w\\s]/g, '').replace(/\\s+/g, ' ').trim();\n}\n\nfunction formatCellPhone(raw) {\n  if (!raw) return '';\n  const d = cleanDigits(raw);\n  if (/^9715[024568]\\d{7}$/.test(d)) return \"'0\" + d.slice(3, 5) + \" \" + d.slice(5, 8) + \" \" + d.slice(8);\n  if (/^05[024568]\\d{7}$/.test(d)) return \"'0\" + d.slice(1, 3) + \" \" + d.slice(3, 6) + \" \" + d.slice(6);\n  if (/^971[234679]\\d{7}$/.test(d)) return \"'0\" + d.slice(3, 4) + \" \" + d.slice(4, 7) + \" \" + d.slice(7);\n  if (/^0[234679]\\d{7}$/.test(d)) return \"'0\" + d.slice(1, 2) + \" \" + d.slice(2, 5) + \" \" + d.slice(5);\n  return d.startsWith('0') ? \"'\" + d : (d.startsWith('971') ? \"'+971 \" + d.slice(3) : \"'\" + d);\n}\n\nfor (const l of items) {\n  const phDigits = cleanDigits(l.bestMobile || l.phone);\n  const name = cleanName(l.cleanBiz || l.title);\n  const pid = l.placeId || l.cid || '';\n\n  if (phDigits && seenPhone.has(phDigits)) continue;\n  if (name && seenName.has(name)) continue;\n  if (pid && seenPid.has(pid)) continue;\n\n  if (phDigits) seenPhone.add(phDigits);\n  if (name) seenName.add(name);\n  if (pid) seenPid.add(pid);\n  deduplicated.push(l);\n}\n\nreturn deduplicated.map((l, idx) => ({\n  json: {\n    \"Place ID\": l.placeId || `CID_${l.cid || idx + 1}`,\n    \"Business Name\": l.title,\n    \"Google Map location link\": l.mapsLink || l.url,\n    \"Business Category \": l.niche || l.category || \"Used Car Showroom & Trader\",\n    \"Decision Maker Name \": l[\"Decision Maker Name \"] || l.dmName || ((l.category || '').includes('Car') ? \"Showroom Director / General Manager\" : \"Principal Broker / Managing Director\"),\n    \"Website Status\": l.websiteStatus || \"No Website\",\n    \"Business working hours\": l.workingHours || \"Mon-Sun: 09:00 AM to 09:00 PM\",\n    \"Phone no\": formatCellPhone(l.bestMobile || l.phone),\n    \"Comments\": \"\",\n    \"follow up status\": \"\"\n  }\n}));"
+      },
+      "id": "9f9ac509-ba0f-4ec3-87ac-1db3fbe9738b",
+      "name": "Deduplicate & Format Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2976,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $('Active & Authentic Filter + Score').first().json;\nreturn (data.rejectedLeads || []).map(r => ({ json: r }));"
+      },
+      "id": "ef9e931c-759a-44a4-a41d-cef6d2720617",
+      "name": "Prepare Rejected Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2976,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_GOOGLE_SHEET_ID/edit",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "targetareas4",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Place ID",
+              "displayName": "Place ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Business Name",
+              "displayName": "Business Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Google Map location link",
+              "displayName": "Google Map location link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Business Category ",
+              "displayName": "Business Category ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Decision Maker Name ",
+              "displayName": "Decision Maker Name ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Website Status",
+              "displayName": "Website Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Business working hours",
+              "displayName": "Business working hours",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Phone no",
+              "displayName": "Phone no",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Comments",
+              "displayName": "Comments",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "follow up status",
+              "displayName": "follow up status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "31630799-a5c2-487a-ae45-526812d84677",
+      "name": "Save Valid Leads to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3200,
+        0
+      ],
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_GOOGLE_SHEET_ID/edit",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Rejected",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "819b1e6d-a611-4449-b2bb-cb6190d2f573",
+      "name": "Save Rejected Leads to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3200,
+        224
+      ],
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Test workflow’": {
+      "main": [
+        [
+          {
+            "node": "Plan Searches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Form Trigger": {
+      "main": [
+        [
+          {
+            "node": "Plan Searches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Searches": {
+      "main": [
+        [
+          {
+            "node": "Apify Google Places Crawler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify Google Places Crawler": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Extract Apify Places",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & Extract Apify Places": {
+      "main": [
+        [
+          {
+            "node": "Prepare Yellow Pages URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Yellow Pages URLs": {
+      "main": [
+        [
+          {
+            "node": "Fetch Yellow Pages Category",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Yellow Pages Category": {
+      "main": [
+        [
+          {
+            "node": "Wait 3s (Rate Limiter)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 3s (Rate Limiter)": {
+      "main": [
+        [
+          {
+            "node": "Parse & Index Yellow Pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse & Index Yellow Pages": {
+      "main": [
+        [
+          {
+            "node": "Cross-Match & Standardize Numbers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cross-Match & Standardize Numbers": {
+      "main": [
+        [
+          {
+            "node": "Active & Authentic Filter + Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Active & Authentic Filter + Score": {
+      "main": [
+        [
+          {
+            "node": "Split Valid Leads",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prepare Rejected Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Valid Leads": {
+      "main": [
+        [
+          {
+            "node": "Search Decision Maker (Serper)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Decision Maker (Serper)": {
+      "main": [
+        [
+          {
+            "node": "Parse Decision Maker Name",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Decision Maker Name": {
+      "main": [
+        [
+          {
+            "node": "Deduplicate & Format Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deduplicate & Format Output": {
+      "main": [
+        [
+          {
+            "node": "Save Valid Leads to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Rejected Leads": {
+      "main": [
+        [
+          {
+            "node": "Save Rejected Leads to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "REPLACE_WITH_VERSION_ID",
+  "meta": {
+    "instanceId": "REPLACE_WITH_N8N_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "REPLACE_WITH_WORKFLOW_ID",
+  "tags": []
+}

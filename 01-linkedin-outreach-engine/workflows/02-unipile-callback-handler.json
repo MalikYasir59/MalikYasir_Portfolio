@@ -1,0 +1,156 @@
+{
+  "name": "Unipile Callback Handler",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "unipile-auth-complete",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "af361d78-282a-4fcf-917d-0f6c30079d5c",
+      "name": "Unipile Callback Webhook",
+      "webhookId": "REPLACE_WITH_WEBHOOK_ID"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $json.body || $json;\n\nreturn [{\n  json: {\n    location_id: body.name || body.account_name || '',\n    unipile_account_id: body.account_id || body.id || ''\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "79b94e37-99fe-4e0f-ac70-43f44990e649",
+      "name": "Extract Callback Data"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO linkedin_accounts (\n  id, client_id, status, daily_cap,\n  unipile_account_id, unipile_base_url,\n  ghl_location_id, sales_nav_url, intake_mode, outreach_mode\n)\nSELECT\n  'acc_' || $1, $1, 'active', 15,\n  $2, 'https://YOUR_UNIPILE_DSN.unipile.com/api/v1',\n  $1, po.sales_nav_url, 'automated', po.outreach_mode\nFROM pending_onboarding po\nWHERE po.location_id = $1\nON CONFLICT (id) DO UPDATE SET\n  unipile_account_id = EXCLUDED.unipile_account_id,\n  status = 'active';",
+        "options": {
+          "queryReplacement": "=={{ [$json.location_id, $json.unipile_account_id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        448,
+        0
+      ],
+      "id": "5de62fc7-03a9-4679-9311-4c664ccb1509",
+      "name": "Upsert LinkedIn Account",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM pending_onboarding WHERE location_id = $1;",
+        "options": {
+          "queryReplacement": "=={{ [$json.location_id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        624,
+        0
+      ],
+      "id": "59bbf287-d5e2-44d4-9c5d-39edfff51a9d",
+      "name": "Cleanup Pending Onboarding",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"status\": \"success\", \"message\": \"Account activated\" }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        848,
+        0
+      ],
+      "id": "b3c90ef5-e97c-44e4-ad9c-ee1d9a5b484f",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Unipile Callback Webhook": {
+      "main": [
+        [
+          {
+            "node": "Extract Callback Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Callback Data": {
+      "main": [
+        [
+          {
+            "node": "Upsert LinkedIn Account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert LinkedIn Account": {
+      "main": [
+        [
+          {
+            "node": "Cleanup Pending Onboarding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cleanup Pending Onboarding": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "REPLACE_WITH_VERSION_ID",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "REPLACE_WITH_N8N_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "REPLACE_WITH_WORKFLOW_ID",
+  "tags": []
+}

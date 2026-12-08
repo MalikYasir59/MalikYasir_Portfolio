@@ -1,0 +1,122 @@
+{
+  "name": "Campaign Update",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ghl-campaign-update",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "007bd62a-d130-4838-972c-248eaac38804",
+      "name": "Webhook",
+      "webhookId": "REPLACE_WITH_WEBHOOK_ID"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $json.body || $json;\nconst cf = body.customFields || body.customField || (body.contact && body.contact.customFields) || [];\n\nfunction getCF(nameMatch) {\n  const f = (Array.isArray(cf) ? cf : []).find(c => (c.key||c.name||'').toLowerCase().includes(nameMatch));\n  return f ? (f.field_value || f.value || '') : '';\n}\n\nreturn [{ json: {\n  location_id: body.locationId || body.location_id || (body.location && body.location.id) || '',\n  sales_nav_url: getCF('sales nav'),\n  outreach_mode: (getCF('outreach mode') || 'manual').toLowerCase()\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "7f054cde-3690-482f-8d95-ecf233930e0c",
+      "name": "Parse Campaign Payload"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE linkedin_accounts\nSET sales_nav_url = $1, outreach_mode = $2\nWHERE ghl_location_id = $3;",
+        "options": {
+          "queryReplacement": "=={{ [$json.sales_nav_url, $json.outreach_mode, $json.location_id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        448,
+        0
+      ],
+      "id": "21d6d750-4e1c-4a04-a703-13052fb8266c",
+      "name": "Update Campaign",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"ok\": true }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        672,
+        0
+      ],
+      "id": "2f778d53-affb-46b3-9522-74c06baa0eea",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Parse Campaign Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Campaign Payload": {
+      "main": [
+        [
+          {
+            "node": "Update Campaign",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Campaign": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "REPLACE_WITH_VERSION_ID",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "REPLACE_WITH_N8N_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "REPLACE_WITH_WORKFLOW_ID",
+  "tags": []
+}

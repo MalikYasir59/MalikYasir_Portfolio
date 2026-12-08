@@ -1,0 +1,234 @@
+{
+  "name": "GHL to Supabase Ingest",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Phase 3 — GHL Webhook → Supabase Bridge\n\nBefore running:\n1. In GHL (per sub-account), build a native Workflow: Trigger = 'Contact Tag Added' → tag = start_linkedin_outreach. Action = 'Webhook' → paste this n8n workflow's Production Webhook URL (copy it from the Webhook Trigger node below after activating this workflow).\n2. Fire ONE test contact through that GHL workflow first, look at the n8n execution's input on 'Parse Payload', and adjust the field paths in that Code node to match GHL's actual payload shape (GHL webhook payloads vary by plan/version — this node's field guesses may need correcting).\n3. Add a unique constraint so the ON CONFLICT dedup works: run this once in Supabase's SQL editor: ALTER TABLE leads ADD CONSTRAINT leads_unique_per_account UNIQUE (linkedin_account_id, profile_url);\n4. Create the Postgres credential (Supabase) if not already created in your other workflows.",
+        "height": 444,
+        "width": 540
+      },
+      "id": "a7965d4c-594e-48e8-959e-b053774d2a44",
+      "name": "Setup Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1104,
+        -288
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ghl-start-outreach",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "9ba6c8b9-6e0a-4a51-a7ba-d582b89bf768",
+      "name": "GHL Tag Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -512,
+        192
+      ],
+      "webhookId": "REPLACE_WITH_WEBHOOK_ID"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $json.body ||$json;\nconst contact = body.contact || {};\n\nconst locationId = body.locationId || body.location_id || (body.location && body.location.id) || '';\nconst fullName = body.full_name || body.name || ((body.first_name || '') + ' ' + (body.last_name || '')).trim() || ((contact.first_name || '') + ' ' + (contact.last_name || '')).trim();\n\nlet profileUrl = '';\n\n// 1. Try standard GHL website field first\nprofileUrl = body.website || contact.website || '';\n\n// 2. Try looking for your specific custom field name\nconst customFields = body.customFields || body.customField || contact.customFields || [];\nif (Array.isArray(customFields)) {\n  const found = customFields.find(cf => {\n    const name = (cf.key || cf.name || '').toLowerCase();\n    return name.includes('linkedin') || name.includes('single profile url');\n  });\n  if (found) profileUrl = found.field_value || found.value || '';\n}\n\n// 3. AGGRESSIVE FALLBACK: Scan the ENTIRE hidden data for a LinkedIn link\nif (!profileUrl) {\n  const allDataString = JSON.stringify(body);\n  const match = allDataString.match(/https:\\/\\/(www\\.)?linkedin\\.com\\/(in|sales\\/lead)\\/[^\"'\\s\\\\]+/i);\n  if (match) {\n    profileUrl = match[0];\n  }\n}\n\nreturn [{ json: { location_id: locationId, full_name: fullName, profile_url: profileUrl } }];"
+      },
+      "id": "d1f55a36-988a-4de2-8a7d-d89fe633d51d",
+      "name": "Parse Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -288,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM linkedin_accounts WHERE ghl_location_id = '{{ $json.location_id }}' LIMIT 1",
+        "options": {}
+      },
+      "id": "fd5db705-ad35-4a69-acc6-0efde36b9ebe",
+      "name": "Get Account By Location",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        -64,
+        192
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4f6fcb6a-ee8a-4847-9538-488f8a5a650c",
+      "name": "Account Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        160,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO leads (client_id, linkedin_account_id, profile_url, full_name, source, status)\nVALUES ($1, $2, $3, $4, 'ghl_webhook', 'ready_for_ai')\nON CONFLICT (linkedin_account_id, profile_url) \nDO UPDATE SET status = 'ready_for_ai';",
+        "options": {
+          "queryReplacement": "=={{ [$json.client_id, $json.linkedin_account_id, $json.profile_url, $json.full_name] }}"
+        }
+      },
+      "id": "96b8f967-3dc0-4d54-b5c2-9264c54a436a",
+      "name": "Insert Lead",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        368,
+        80
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ ({ ok: true, inserted_for_location: $('Parse Payload').item.json.location_id }) }}",
+        "options": {}
+      },
+      "id": "c5f94456-c3ea-42bd-a762-b3a56a85d6ea",
+      "name": "Respond - Inserted",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.2,
+      "position": [
+        592,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ ({ ok: false, error: 'No linkedin_accounts row found for ghl_location_id ' + $('Parse Payload').item.json.location_id }) }}",
+        "options": {}
+      },
+      "id": "ddf9bede-b306-44ad-a0ee-56d1fc9d3543",
+      "name": "Respond - No Account Found",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.2,
+      "position": [
+        368,
+        320
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "GHL Tag Webhook": {
+      "main": [
+        [
+          {
+            "node": "Parse Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Payload": {
+      "main": [
+        [
+          {
+            "node": "Get Account By Location",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Account By Location": {
+      "main": [
+        [
+          {
+            "node": "Account Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Account Found?": {
+      "main": [
+        [
+          {
+            "node": "Insert Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond - No Account Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Lead": {
+      "main": [
+        [
+          {
+            "node": "Respond - Inserted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "REPLACE_WITH_VERSION_ID",
+  "meta": {
+    "instanceId": "REPLACE_WITH_N8N_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "REPLACE_WITH_WORKFLOW_ID",
+  "tags": []
+}

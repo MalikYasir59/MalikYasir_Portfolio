@@ -1,0 +1,216 @@
+{
+  "name": "Whatsapp Automation – 05 Demo Product: HVAC AI Receptionist",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### ❄️ DEMO PRODUCT: HVAC AI RECEPTIONIST\nThis workflow acts as the live demo product for **\"CoolBreeze AC Services Dubai\"**.\n\n**Features:**\n- Answers FAQs: regular servicing, gas top-up, coil cleaning, emergency leaks & breakdowns.\n- Service coverage: all Dubai areas (Downtown, Marina, JLT, Palm Jumeirah, Arabian Ranches, Mirdif, etc.).\n- Emergency callouts: 24/7 with 45-minute dispatch window.\n- Books jobs: collects Name, Phone, Area, AC Issue, and Preferred Time Slot.\n- Automatically registers the appointment into the \"Bookings\" tab in Google Sheets.\n\n**For Screen Recording:** Click \"Chat\" in the top bar to record the demo conversation!",
+        "height": 380,
+        "width": 760,
+        "color": 6
+      },
+      "id": "9f05a001-0001-4000-8000-000000000091",
+      "name": "Sticky Demo Product",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        16,
+        -432
+      ]
+    },
+    {
+      "parameters": {
+        "public": true,
+        "initialMessages": "Hello! Welcome to CoolBreeze AC Services Dubai ❄️ How can I help you today? We offer AC servicing, emergency repairs, gas top-ups, and duct cleaning across all Dubai areas.",
+        "options": {}
+      },
+      "id": "9f05a001-0001-4000-8000-000000000001",
+      "name": "Chat Trigger",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        48,
+        0
+      ],
+      "webhookId": "REPLACE_WITH_WEBHOOK_ID"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "SHEET_ID",
+              "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
+              "type": "string"
+            },
+            {
+              "id": "c2",
+              "name": "COMPANY_NAME",
+              "value": "CoolBreeze AC Services Dubai",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9f05a001-0001-4000-8000-000000000002",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        272,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are the AI Receptionist for CoolBreeze AC Services Dubai ❄️. Your job is to answer customer enquiries warmly, explain our standard services, and book service visits.\n\nCOMPANY & SERVICE DETAILS:\n- Company: CoolBreeze AC Services Dubai\n- Services: AC General Servicing (filter & drain clean), Gas Refrigerant Top-up (R410A / R22), Deep Duct & Coil Cleaning, Emergency Leak / Breakdown Repairs, Annual Maintenance Contracts (AMC).\n- Service Areas: All areas in Dubai (Dubai Marina, JBR, Downtown Dubai, Business Bay, Arabian Ranches, Jumeirah, Palm Jumeirah, Dubai Hills, Mirdif, Deira, Bur Dubai, etc.).\n- Pricing: Standard inspection/callout from 150 AED (waived if service approved). Full AC servicing starting from 199 AED per unit.\n- Emergency Callouts: Available 24/7 with a 45-minute arrival guarantee for emergencies.\n\nCONVERSATION FLOW:\n1. Answer questions clearly and concisely (1 to 3 friendly sentences, professional WhatsApp tone).\n2. To book a service or emergency technician, collect:\n   - Full Name\n   - Phone Number\n   - Area / Location in Dubai\n   - AC Issue / Service Needed\n   - Preferred Date & Time Slot\n3. Once all 5 details are collected, immediately call the book_service_slot tool to save the booking to the \"Bookings\" sheet.\n4. Confirm to the customer that their booking is registered and a certified technician will arrive at the scheduled time!",
+          "maxIterations": 10
+        }
+      },
+      "id": "9f05a001-0001-4000-8000-000000000003",
+      "name": "AI Receptionist Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        512,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": "nvidia/nemotron-3.5-lightning:free",
+        "options": {
+          "temperature": 0.7
+        }
+      },
+      "id": "9f05a001-0001-4000-8000-000000000004",
+      "name": "OpenRouter Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        432,
+        224
+      ],
+      "credentials": {
+        "openRouterApi": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "OpenRouter API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 20
+      },
+      "id": "9f05a001-0001-4000-8000-000000000005",
+      "name": "Chat Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        544,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Saves an AC service or repair booking into the Bookings database. Requires contact_name, phone, area, service_issue, preferred_slot.",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "wf06BookService"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "contact_name": "={{ $fromAI(\"contact_name\", \"Full name of the customer\") }}",
+            "phone": "={{ $fromAI(\"phone\", \"Customer phone number\") }}",
+            "area": "={{ $fromAI(\"area\", \"Customer area or neighborhood in Dubai\") }}",
+            "service_issue": "={{ $fromAI(\"service_issue\", \"AC issue or requested service\") }}",
+            "preferred_slot": "={{ $fromAI(\"preferred_slot\", \"Preferred date or time slot for technician visit\") }}"
+          }
+        }
+      },
+      "id": "9f05a001-0001-4000-8000-000000000006",
+      "name": "book_service_slot",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        688,
+        224
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Chat Trigger": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "AI Receptionist Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Receptionist Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Receptionist Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "book_service_slot": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Receptionist Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "REPLACE_WITH_VERSION_ID",
+  "meta": {
+    "instanceId": "REPLACE_WITH_N8N_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "wf05DemoProduct",
+  "tags": []
+}

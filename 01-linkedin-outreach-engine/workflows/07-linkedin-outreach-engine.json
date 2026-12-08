@@ -1,0 +1,1423 @@
+{
+  "name": "Linkedin Outreach engine",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## LinkedIn Outreach Engine — PRODUCTION\n\nBefore running:\n1. Create credentials: Postgres (Supabase connection), HTTP Header Auth for Unipile, HTTP Header Auth for GHL, OpenRouter (predefined type).\n2. Add columns to `leads` table if missing: contacted_at (timestamptz), last_followup_at (timestamptz).\n3. Open every Postgres / HTTP Request node and re-select your credential (credentials are never included in exported JSON).\n4. Double-check the GHL Custom Values endpoint/version header against current GHL API docs before going live.\n5. Adjust the Schedule Trigger cron and Wait Follow-up Delay to your real cadence — defaults here are hourly business-hours and a 24h follow-up delay.",
+        "height": 380,
+        "width": 508
+      },
+      "id": "70f08fbf-41e2-492d-b51b-8085daf51c0d",
+      "name": "Setup Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -144
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9-17 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "3fa17e6b-bee1-4c91-953c-d9362f524781",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        464,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM leads WHERE status = 'ready_for_ai' ORDER BY created_at ASC LIMIT 5",
+        "options": {}
+      },
+      "id": "5a38683c-2d30-4cf0-8e8e-a600d94df0fa",
+      "name": "Get Ready Leads",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        688,
+        336
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "5d0d6ae5-f281-49aa-8ca3-2dd9064e683c",
+      "name": "Loop Leads",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        912,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM linkedin_accounts WHERE id = '{{ $json.linkedin_account_id }}' LIMIT 1",
+        "options": {}
+      },
+      "id": "9145b25f-bec5-4888-b4c9-3864b48ff69d",
+      "name": "Get Account Info",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1136,
+        336
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "active",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "83dbf25c-1ef4-44b2-8661-d71131a876fe",
+      "name": "Account Active?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1344,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "skip_reason",
+              "type": "string",
+              "value": "Account not active (warming_up or paused) — left lead as ready_for_ai."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "58219230-134c-4019-a43a-541e2e2de21e",
+      "name": "Skip - Account Not Ready",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1344,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COUNT(*)::int as sent_today FROM leads WHERE linkedin_account_id = '{{ $json.id }}' AND status IN ('contacted','replied') AND contacted_at >= CURRENT_DATE",
+        "options": {}
+      },
+      "id": "9db9403f-d044-4367-9e87-db42b8cd12b1",
+      "name": "Count Today Sends",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1568,
+        208
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ Number($json.sent_today) }}",
+              "rightValue": "={{ Number($('Get Account Info').item.json.daily_cap) }}",
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f50db814-d36f-421b-a9d0-afe7c777caba",
+      "name": "Under Daily Cap?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1792,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "skip_reason",
+              "type": "string",
+              "value": "Daily cap reached for this account today — left lead as ready_for_ai for tomorrow."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d052ec07-1c90-4ba3-809f-8b484696a3c8",
+      "name": "Skip - Daily Cap Reached",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1792,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://services.leadconnectorhq.com/locations/{{ $('Get Account Info').item.json.ghl_location_id }}/customValues",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9602083c-1cdc-4678-8cdb-8137d0df2022",
+      "name": "Get GHL Custom Values",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2016,
+        208
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "GoHighLevel HTTP Header Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const url = ($('Loop Leads').item.json.profile_url || '').trim();\nlet raw = url.replace(/\\/+$/, '');\nconst m = raw.match(/linkedin\\.com\\/in\\/([^\\/?#]+)/i);\nlet identifier = m ? m[1] : raw.split('/').pop();\nidentifier = decodeURIComponent(identifier || '');\nreturn [{ json: { identifier: identifier } }];"
+      },
+      "id": "757d4b06-614a-42c6-939e-c4e28776e994",
+      "name": "Parse Identifier",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2224,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Get Account Info').item.json.unipile_base_url }}/users/{{ $json.identifier }}?account_id={{ $('Get Account Info').item.json.unipile_account_id }}&linkedin_sections=*",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "023fc416-2c35-438e-b18e-042f5aa71b81",
+      "name": "Get LinkedIn Profile",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2448,
+        208
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Unipile HTTP Header Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Get Account Info').item.json.unipile_base_url }}/users/{{ $('Parse Identifier').item.json.identifier }}/posts?account_id={{ $('Get Account Info').item.json.unipile_account_id }}&limit=5",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "1df1201a-fc93-4abb-ab6c-af46f13f3aed",
+      "name": "Get Recent Posts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2672,
+        208
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Unipile HTTP Header Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const profile = $('Get LinkedIn Profile').item.json || {};\nlet posts = [];\ntry { const p = $('Get Recent Posts').item.json; posts = (p && (p.items || p.data)) || []; } catch (e) { posts = []; }\nconst isConnected = profile.is_relationship === true || profile.network_distance === 'FIRST_DEGREE';\n\nconst cvRaw = $('Get GHL Custom Values').item.json || {};\nconst cvList = cvRaw.customValues || [];\nfunction getCV(name, fallback) {\n  const found = (cvList || []).find(function(cv) { return cv.name === name; });\n  return found ? found.value : fallback;\n}\nconst painPoint = getCV('ai_target_pain_point', 'Inefficient manual workflows');\nconst coreOffer = getCV('ai_core_offer', 'A done-for-you automation solution');\nconst toneGuide = getCV('ai_tone_guide', 'Conversational, concise, under 60 words');\n\nconst model = 'openai/gpt-oss-20b';\nconst maxTokens = 800;\n\nconst relationshipNote = isConnected\n  ? 'IMPORTANT: This prospect is ALREADY a 1st-degree connection. Do NOT choose connection_request. Choose \"message\" to start a conversation (or \"stop\" if inappropriate).'\n  : 'This prospect is NOT yet connected. A connection_request is appropriate if outreach makes sense.';\n\nconst sys = 'You are an expert sales representative. Read the prospect profile, recent posts, and context below. ' +\n  'Focus Pain Point: ' + painPoint + '. Offer Value Prop: ' + coreOffer + '. Tone Requirements: ' + toneGuide + '. ' +\n  'Reference an authentic observation from their recent post or career background. Formulate exactly ONE relevant open-ended question touching the target pain point. ' +\n  'Strictly NO generic buzzwords, NO direct pitch on message 1. Respond ONLY with strict minified JSON of shape ' +\n  '{\"analysis\":\"...\",\"action\":\"connection_request | message | follow_up | stop\",\"message\":\"...\",\"reason\":\"...\"}. ' +\n  'Never choose connection_request for someone who is already a 1st-degree connection.';\n\nconst userContent = relationshipNote +\n  '\\n\\nProspect profile (JSON):\\n' + JSON.stringify(profile).slice(0, 6000) +\n  '\\n\\nRecent posts (JSON):\\n' + JSON.stringify(posts).slice(0, 4000) +\n  '\\n\\nConversation history: none yet.';\n\nconst requestBody = { model: model, max_tokens: maxTokens, response_format: { type: 'json_object' }, messages: [ { role: 'system', content: sys }, { role: 'user', content: userContent } ] };\n\nreturn [{ json: { requestBody: requestBody, is_connected: isConnected } }];"
+      },
+      "id": "1ac97113-76ec-4933-a160-4889aab09e7d",
+      "name": "Build Analysis Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2896,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.requestBody }}",
+        "options": {}
+      },
+      "id": "62c9bf56-3c9f-4c4b-b126-797acf40fb94",
+      "name": "OpenRouter Analyze",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3104,
+        208
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "LLM API HTTP Header Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "let content = '';\ntry { content = $json.choices[0].message.content; } catch (e) { content = ''; }\nlet parsed;\ntry { parsed = JSON.parse(content); } catch (e) { parsed = { analysis: '', action: 'stop', message: '', reason: 'Failed to parse AI response' }; }\nconst profile = $('Get LinkedIn Profile').item.json || {};\nconst isConnected = profile.is_relationship === true || profile.network_distance === 'FIRST_DEGREE';\nlet action = parsed.action || 'stop';\nlet reason = parsed.reason || '';\nif (isConnected && action === 'connection_request') {\n  action = 'message';\n  reason = 'Prospect is already a 1st-degree connection; sending a message instead. ' + reason;\n}\nreturn [{ json: { analysis: parsed.analysis || '', action: action, message: parsed.message || '', reason: reason, is_connected: isConnected } }];"
+      },
+      "id": "b9ae7a3c-482a-4bd1-81e6-a1d49518294e",
+      "name": "Parse AI Decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3328,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "r0",
+                    "leftValue": "={{ $('Parse AI Decision').item.json.action }}",
+                    "rightValue": "connection_request",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "connection_request"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "r1",
+                    "leftValue": "={{ $('Parse AI Decision').item.json.action }}",
+                    "rightValue": "message",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "message"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "stop_or_other"
+        }
+      },
+      "id": "75a25e03-83c8-45ce-a048-75f7d97bae43",
+      "name": "Route Action",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        3552,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Get Account Info').item.json.unipile_base_url }}/users/invite",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({ provider_id: $('Get LinkedIn Profile').item.json.provider_id, account_id: $('Get Account Info').item.json.unipile_account_id, message: $('Parse AI Decision').item.json.message }) }}",
+        "options": {}
+      },
+      "id": "894008dd-d086-4edf-bff8-eb52e729a995",
+      "name": "Send Connection Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3776,
+        32
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Unipile HTTP Header Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Get Account Info').item.json.unipile_base_url }}/chats",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "account_id",
+              "value": "={{ $('Get Account Info').item.json.unipile_account_id }}"
+            },
+            {
+              "name": "text",
+              "value": "={{ $('Parse AI Decision').item.json.message }}"
+            },
+            {
+              "name": "attendees_ids",
+              "value": "={{ $('Get LinkedIn Profile').item.json.provider_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a039d5c3-64eb-4dcc-9593-63fc57f2cb7f",
+      "name": "Send LinkedIn Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3776,
+        208
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Unipile HTTP Header Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "state",
+              "type": "string",
+              "value": "STOPPED"
+            },
+            {
+              "id": "s2",
+              "name": "reason",
+              "type": "string",
+              "value": "={{ $('Parse AI Decision').item.json.reason }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "87146438-2b0c-4bdf-937c-0b12fcc9a278",
+      "name": "Stopped - AI Chose Stop",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        3776,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { actionResponse: $json } }];"
+      },
+      "id": "79c25c4f-d80e-427b-a0fa-6e705e539f0e",
+      "name": "Log Action Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3984,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE leads SET status = 'contacted', contacted_at = now() WHERE id = '{{ $('Loop Leads').item.json.id }}'",
+        "options": {}
+      },
+      "id": "609d163b-1f48-4c55-9b9a-cacf8d01692e",
+      "name": "Update Lead - Contacted",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        4208,
+        128
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE leads SET status = 'dead_lead' WHERE id = '{{ $('Loop Leads').item.json.id }}'",
+        "options": {}
+      },
+      "id": "cd2c8ace-9fde-4bf0-a310-5a540aec7166",
+      "name": "Update Lead - Stopped",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        3984,
+        544
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 1440,
+        "unit": "minutes"
+      },
+      "id": "a99d1e6a-51f5-4e22-ac4d-81477f99c7f7",
+      "name": "Wait Follow-up Delay",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        4432,
+        128
+      ],
+      "webhookId": "REPLACE_WITH_WEBHOOK_ID"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Get Account Info').item.json.unipile_base_url }}/chats?account_id={{ $('Get Account Info').item.json.unipile_account_id }}&limit=20",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "e21cd6a5-9144-4263-85df-e30b9853cfe5",
+      "name": "Get Chats",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4656,
+        128
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Unipile HTTP Header Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const provider = (($('Get LinkedIn Profile').item.json) || {}).provider_id || '';\nlet chats = [];\ntry { const c = $json; chats = (c && (c.items || c.data)) || []; } catch (e) { chats = []; }\nlet chat_id = null;\nlet replied = false;\nfor (const ch of chats) {\n  const blob = JSON.stringify(ch);\n  if (provider && blob.indexOf(provider) !== -1) {\n    chat_id = ch.id || chat_id;\n    if ((ch.unread_count || 0) > 0) replied = true;\n  }\n}\nreturn [{ json: { chat_id: chat_id, replied: replied } }];"
+      },
+      "id": "79d5ed5d-d9ee-4d8a-a8de-70c59ffb90eb",
+      "name": "Evaluate Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4864,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.replied }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e32d1a20-30a4-4805-af94-8194302c2a29",
+      "name": "Prospect Replied?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        5088,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE leads SET status = 'replied' WHERE id = '{{ $('Loop Leads').item.json.id }}'",
+        "options": {}
+      },
+      "id": "080491e1-bfd6-46cd-b49b-2ebbcf3e8b34",
+      "name": "Update Lead - Replied",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        5312,
+        -64
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const profile = $('Get LinkedIn Profile').item.json || {};\nlet chats = [];\ntry { const c = $('Get Chats').item.json; chats = (c && (c.items || c.data)) || []; } catch (e) { chats = []; }\nconst cvRaw = $('Get GHL Custom Values').item.json || {};\nconst cvList = cvRaw.customValues || [];\nfunction getCV(name, fallback) {\n  const found = (cvList || []).find(function(cv) { return cv.name === name; });\n  return found ? found.value : fallback;\n}\nconst toneGuide = getCV('ai_tone_guide', 'Conversational, concise, under 60 words');\nconst model = 'openai/gpt-oss-20b';\nconst maxTokens = 800;\nconst prevAction = $('Parse AI Decision').item.json;\nconst sys = 'You are a LinkedIn outreach assistant writing a follow-up. The prospect has not replied yet. Tone Requirements: ' + toneGuide + '. Respond ONLY with strict minified JSON of shape {\"analysis\":\"...\",\"action\":\"follow_up | stop\",\"message\":\"...\",\"reason\":\"...\"}. Keep the follow-up short, polite and non-pushy.';\nconst userContent = 'Prospect profile:\\n' + JSON.stringify(profile).slice(0, 4000) +\n  '\\n\\nPrevious action taken:\\n' + JSON.stringify(prevAction) +\n  '\\n\\nConversation snapshot:\\n' + JSON.stringify(chats).slice(0, 3000);\nconst requestBody = { model: model, max_tokens: maxTokens, response_format: { type: 'json_object' }, messages: [ { role: 'system', content: sys }, { role: 'user', content: userContent } ] };\nreturn [{ json: { requestBody: requestBody } }];"
+      },
+      "id": "368594be-b8ce-4f7c-9be6-fcc00ef8c4e6",
+      "name": "Build Follow-up Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5312,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.requestBody }}",
+        "options": {}
+      },
+      "id": "713e6cce-5520-418c-9d10-f461a7c0d17a",
+      "name": "OpenRouter Follow-up",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        5536,
+        288
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "LLM API HTTP Header Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "let content = '';\ntry { content = $json.choices[0].message.content; } catch (e) { content = ''; }\nlet parsed;\ntry { parsed = JSON.parse(content); } catch (e) { parsed = { analysis: '', action: 'stop', message: '', reason: 'Failed to parse AI follow-up' }; }\nreturn [{ json: { analysis: parsed.analysis || '', action: parsed.action || 'stop', message: parsed.message || '', reason: parsed.reason || '' } }];"
+      },
+      "id": "5c693853-6494-421c-8dee-20994d83f345",
+      "name": "Parse Follow-up",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5744,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "follow_up",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "04bdc465-1be1-44db-a1b7-562422c991d6",
+      "name": "Follow-up Action?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        5968,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Get Account Info').item.json.unipile_base_url }}/chats",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "account_id",
+              "value": "={{ $('Get Account Info').item.json.unipile_account_id }}"
+            },
+            {
+              "name": "text",
+              "value": "={{ $('Parse Follow-up').item.json.message }}"
+            },
+            {
+              "name": "attendees_ids",
+              "value": "={{ $('Get LinkedIn Profile').item.json.provider_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "35bdc1e9-2eac-42f2-a67d-adc685d73705",
+      "name": "Send Follow-up Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        6192,
+        176
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Unipile HTTP Header Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "state",
+              "type": "string",
+              "value": "STOPPED"
+            },
+            {
+              "id": "s2",
+              "name": "reason",
+              "type": "string",
+              "value": "={{ $('Parse Follow-up').item.json.reason }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "285767f4-532e-4836-98fe-7ae7dba882e5",
+      "name": "Stopped - Follow-up AI Chose Stop",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        6192,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { followupResponse: $json } }];"
+      },
+      "id": "34546a49-658e-4718-9c61-546e7b3eaaac",
+      "name": "Log Follow-up Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6416,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE leads SET status = 'contacted', last_followup_at = now() WHERE id = '{{ $('Loop Leads').item.json.id }}'",
+        "options": {}
+      },
+      "id": "8a5f0d84-8386-49dc-988e-cbcc83a6a2c0",
+      "name": "Update Lead - Followed Up",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        6624,
+        176
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "fc1719c4-7ac9-48cc-be07-13b88f21f830",
+      "name": "No More Leads",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        912,
+        64
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Ready Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Ready Leads": {
+      "main": [
+        [
+          {
+            "node": "Loop Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Leads": {
+      "main": [
+        [
+          {
+            "node": "No More Leads",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Account Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Account Info": {
+      "main": [
+        [
+          {
+            "node": "Account Active?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Account Active?": {
+      "main": [
+        [
+          {
+            "node": "Count Today Sends",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skip - Account Not Ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip - Account Not Ready": {
+      "main": [
+        [
+          {
+            "node": "Loop Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count Today Sends": {
+      "main": [
+        [
+          {
+            "node": "Under Daily Cap?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Under Daily Cap?": {
+      "main": [
+        [
+          {
+            "node": "Get GHL Custom Values",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skip - Daily Cap Reached",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip - Daily Cap Reached": {
+      "main": [
+        [
+          {
+            "node": "Loop Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get GHL Custom Values": {
+      "main": [
+        [
+          {
+            "node": "Parse Identifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Identifier": {
+      "main": [
+        [
+          {
+            "node": "Get LinkedIn Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get LinkedIn Profile": {
+      "main": [
+        [
+          {
+            "node": "Get Recent Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Recent Posts": {
+      "main": [
+        [
+          {
+            "node": "Build Analysis Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Analysis Request": {
+      "main": [
+        [
+          {
+            "node": "OpenRouter Analyze",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Analyze": {
+      "main": [
+        [
+          {
+            "node": "Parse AI Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI Decision": {
+      "main": [
+        [
+          {
+            "node": "Route Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Action": {
+      "main": [
+        [
+          {
+            "node": "Send Connection Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send LinkedIn Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stopped - AI Chose Stop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Connection Request": {
+      "main": [
+        [
+          {
+            "node": "Log Action Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send LinkedIn Message": {
+      "main": [
+        [
+          {
+            "node": "Log Action Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stopped - AI Chose Stop": {
+      "main": [
+        [
+          {
+            "node": "Update Lead - Stopped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Lead - Stopped": {
+      "main": [
+        [
+          {
+            "node": "Loop Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Action Result": {
+      "main": [
+        [
+          {
+            "node": "Update Lead - Contacted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Lead - Contacted": {
+      "main": [
+        [
+          {
+            "node": "Wait Follow-up Delay",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Follow-up Delay": {
+      "main": [
+        [
+          {
+            "node": "Get Chats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Chats": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Reply": {
+      "main": [
+        [
+          {
+            "node": "Prospect Replied?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prospect Replied?": {
+      "main": [
+        [
+          {
+            "node": "Update Lead - Replied",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Follow-up Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Lead - Replied": {
+      "main": [
+        [
+          {
+            "node": "Loop Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Follow-up Request": {
+      "main": [
+        [
+          {
+            "node": "OpenRouter Follow-up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Follow-up": {
+      "main": [
+        [
+          {
+            "node": "Parse Follow-up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Follow-up": {
+      "main": [
+        [
+          {
+            "node": "Follow-up Action?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Follow-up Action?": {
+      "main": [
+        [
+          {
+            "node": "Send Follow-up Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stopped - Follow-up AI Chose Stop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stopped - Follow-up AI Chose Stop": {
+      "main": [
+        [
+          {
+            "node": "Update Lead - Stopped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Follow-up Message": {
+      "main": [
+        [
+          {
+            "node": "Log Follow-up Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Follow-up Result": {
+      "main": [
+        [
+          {
+            "node": "Update Lead - Followed Up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Lead - Followed Up": {
+      "main": [
+        [
+          {
+            "node": "Loop Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "REPLACE_WITH_VERSION_ID",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "REPLACE_WITH_N8N_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "REPLACE_WITH_WORKFLOW_ID",
+  "tags": []
+}
